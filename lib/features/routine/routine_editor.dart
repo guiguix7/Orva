@@ -16,6 +16,7 @@ Future<bool?> showRoutineEditor(
   bool duplicate = false,
   DateTime? initialDate,
   int? initialStartMinute,
+  int? initialWeekday,
   String initialBlockKind = 'weekday',
 }) async {
   final repo = ref.read(repositoryProvider);
@@ -30,7 +31,7 @@ Future<bool?> showRoutineEditor(
   String blockKind = block?['block_kind'] as String? ?? initialBlockKind;
   int weekday = intValue(
     block?['weekday'],
-    (initialDate ?? DateTime.now()).weekday,
+    initialWeekday ?? (initialDate ?? DateTime.now()).weekday,
   );
   DateTime? selectedDate = block?['specific_date'] == null
       ? initialDate ?? DateTime.now()
@@ -45,6 +46,10 @@ Future<bool?> showRoutineEditor(
   String? hobbyId = block?['hobby_id'] as String?;
   final goals = await repo.getGoals(status: 'active');
   final hobbies = await repo.getHobbies();
+  // A block can outlive an archived goal or removed hobby. Fall back to the
+  // neutral option so DropdownButton never asserts on a missing item.
+  if (!goals.any((goal) => goal['id'] == goalId)) goalId = null;
+  if (!hobbies.any((hobby) => hobby['id'] == hobbyId)) hobbyId = null;
   if (!context.mounted) return false;
   final formKey = GlobalKey<FormState>();
   ModalRoute<dynamic>? dialogRoute;
@@ -90,11 +95,11 @@ Future<bool?> showRoutineEditor(
                     items: const [
                       DropdownMenuItem(
                         value: 'weekday',
-                        child: Text('Recorrente por dia da semana'),
+                        child: Text('Toda semana (repete no dia escolhido)'),
                       ),
                       DropdownMenuItem(
                         value: 'date',
-                        child: Text('Data específica'),
+                        child: Text('Somente nesta data'),
                       ),
                     ],
                     onChanged: (value) =>
@@ -106,7 +111,7 @@ Future<bool?> showRoutineEditor(
                       initialValue: weekday,
                       isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Dia da semana',
+                        labelText: 'Repete toda semana em',
                       ),
                       items: const [
                         DropdownMenuItem(

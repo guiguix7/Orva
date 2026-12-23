@@ -1,6 +1,6 @@
 # Feature Specification — Android Home-Screen Widgets
 
-Status: IMPLEMENTED / PARTIALLY VALIDATED. Eight providers and the Flutter snapshot pipeline exist; emulator smoke passed and the Today widget was validated with real populated data (task completed in-app, widget refreshed to "1 de 1 tarefas") on 2026-11-17, shipped in v2.1.0. Resize, reboot, lock-mode and populated states for the other seven widgets still need acceptance evidence.
+Status: IMPLEMENTED / PARTIALLY VALIDATED. Nine providers and the Flutter snapshot pipeline exist (Routine widget added after v2.2.0); emulator smoke passed and the Today widget was validated with real populated data (task completed in-app, widget refreshed to "1 de 1 tarefas") on 2026-11-17, shipped in v2.1.0. Resize, reboot, lock-mode and populated states for the other widgets, including the new Routine widget, still need acceptance evidence.
 
 Priority: P1 — Urgent.
 
@@ -106,13 +106,14 @@ Before choosing a bridge, verify current pub.dev version, Flutter/Dart constrain
 
 ## 11. Implementation notes (2026-11-16)
 
-- Eight widgets ship: Orva Hoje, Orva Tarefas, Orva Progresso, Orva Beto vs Alfredo, Orva Metas, Orva Hábitos, Orva Estudos and Orva Agenda (4×2 or 4×4).
+- Nine widgets ship: Orva Hoje, Orva Tarefas, Orva Progresso, Orva Beto vs Alfredo, Orva Metas, Orva Hábitos, Orva Estudos, Orva Agenda and Orva Rotina (4×2 or 4×4). Orva Rotina shows today's planned routine blocks (weekday routine and dated blocks) in time order, up to four rows. When more than four blocks exist, the summary says how many are shown; tapping opens `Mais → Rotina semanal`. Agenda and Rotina highlight the block happening now with the accent color and the text "agora", so status is not conveyed by color alone.
 - Transport is a project-owned `MethodChannel` (`com.appguilherme.orva/widgets`) plus app-private `SharedPreferences`; no third-party widget package and no direct SQLite access from native code.
 - `lib/core/domain/widget_snapshot.dart` builds a versioned, bounded snapshot from Home/comparison/habit/study/goal projections. Notes, journal, finance, health and habit quantities are never included.
 - When the app lock is on, Flutter publishes a content-free protected snapshot; every layout shows a generic locked state.
-- Refresh runs on database readiness, app resume/pause and a 10-minute foreground timer. Providers show an honest "Atualizado …" label and mark snapshots older than 12 hours as outdated.
-- Native tap intents carry a validated route (`today`, `tasks`, `progress`, `comparison`, `goals`, `habits`, `study`, `agenda`); Flutter opens the matching destination after unlock. Task completion and other writes remain app-only.
-- Validation evidence: `flutter build apk --debug` passes; emulator API 37 registered all eight providers, wrote the snapshot, listed all widgets in the picker and rendered Orva Hoje on the launcher. See `screenshots/widgets-qa/`.
+- Refresh runs on database readiness, app resume/pause and a 10-minute foreground timer. Providers show an honest "Atualizado …" label and mark snapshots older than 12 hours as outdated. Agenda and Rotina highlight the live block with the accent color plus the "agora" subtitle.
+- Native tap intents carry a validated route (`today`, `tasks`, `progress`, `comparison`, `goals`, `habits`, `study`, `agenda`, `routine`); Flutter opens the matching destination after unlock. Task completion and other writes remain app-only.
+- Snapshot `routine` is an additive field inside schema version 1, derived from the same Home calendar entries (`plannedBlock`) so there is no duplicate source of truth.
+- Validation evidence: `flutter build apk --debug` passes with the ninth widget and adaptive icon; emulator API 37 registered the eight v2.2 providers, wrote the snapshot, listed all widgets in the picker and rendered Orva Hoje on the launcher. See `screenshots/widgets-qa/`. The Routine widget and adaptive icon were compiled but not yet exercised on an emulator/device.
 
 ## 12. MVP exclusions
 

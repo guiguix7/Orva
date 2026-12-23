@@ -60,17 +60,29 @@ class OrvaSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surface = Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: color ?? (isDark ? OrvaColors.darkSurface : OrvaColors.surface),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? OrvaColors.darkBorder : OrvaColors.border),
-      ),
-      child: child,
+    final radius = BorderRadius.circular(16);
+    final decoration = BoxDecoration(
+      color: color ?? (isDark ? OrvaColors.darkSurface : OrvaColors.surface),
+      borderRadius: radius,
+      border: Border.all(color: isDark ? OrvaColors.darkBorder : OrvaColors.border),
+      boxShadow: isDark
+          ? null
+          : [BoxShadow(color: Colors.black.withValues(alpha: 0.035), blurRadius: 14, offset: const Offset(0, 5))],
     );
-    if (onTap == null) return surface;
-    return Material(color: Colors.transparent, child: InkWell(borderRadius: BorderRadius.circular(16), onTap: onTap, child: surface));
+    if (onTap == null) {
+      return Container(padding: padding, decoration: decoration, child: child);
+    }
+    // Ink paints the decoration above the Material so the tap ripple stays
+    // visible instead of being hidden behind an opaque Container.
+    return Material(
+      color: Colors.transparent,
+      borderRadius: radius,
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Ink(padding: padding, decoration: decoration, child: child),
+      ),
+    );
   }
 }
 
@@ -108,18 +120,43 @@ class OrvaEmptyState extends StatelessWidget {
 Future<bool> confirmAction(BuildContext context, {required String title, required String message, String actionLabel = 'Confirmar', bool destructive = false}) async {
   final result = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: Text(message),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-        TextButton(
-          onPressed: () => Navigator.pop(context, true),
-          style: destructive ? TextButton.styleFrom(foregroundColor: OrvaColors.error) : null,
-          child: Text(actionLabel),
+    builder: (dialogContext) {
+      final accent = destructive ? OrvaColors.error : OrvaColors.primary;
+      return AlertDialog(
+        icon: Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: 0.12),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            destructive ? Icons.warning_amber_rounded : Icons.help_outline_rounded,
+            color: accent,
+            size: 26,
+          ),
         ),
-      ],
-    ),
+        title: Text(title, textAlign: TextAlign.center),
+        content: Text(message, textAlign: TextAlign.center),
+        actionsPadding: const EdgeInsets.fromLTRB(20, 4, 20, 18),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: destructive
+                ? FilledButton.styleFrom(
+                    backgroundColor: OrvaColors.error,
+                    foregroundColor: Colors.white,
+                  )
+                : null,
+            child: Text(actionLabel),
+          ),
+        ],
+      );
+    },
   );
   return result ?? false;
 }
@@ -131,13 +168,44 @@ void showOrvaError(BuildContext context, Object error) {
     category: 'ui-operation',
     module: 'presentation',
   );
-  ScaffoldMessenger.of(context).showSnackBar(
-    const SnackBar(content: Text('Não foi possível concluir esta ação. Tente novamente.')),
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    const SnackBar(
+      backgroundColor: OrvaColors.error,
+      content: Row(
+        children: [
+          Icon(Icons.error_outline_rounded, color: Colors.white, size: 20),
+          SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Não foi possível concluir esta ação. Tente novamente.',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
 void showOrvaMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  if (messenger == null) return;
+  messenger.hideCurrentSnackBar();
+  messenger.showSnackBar(
+    SnackBar(
+      backgroundColor: OrvaColors.primary900,
+      content: Row(
+        children: [
+          const Icon(Icons.check_circle_outline_rounded, color: OrvaColors.primary300, size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Text(message, style: const TextStyle(color: Colors.white))),
+        ],
+      ),
+    ),
+  );
 }
 
 String formatMinutes(int minutes) {

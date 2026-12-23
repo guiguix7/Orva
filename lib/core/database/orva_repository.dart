@@ -498,6 +498,46 @@ final class OrvaRepository {
 
   Future<void> deleteRoutineTemplate(String id) => execute('DELETE FROM routine_templates WHERE id=?', [id]);
 
+  /// Adds a clearly labelled example weekly routine only when the user has no
+  /// recurring block yet. It is invoked from an explicit action and never
+  /// overwrites existing routine data.
+  Future<void> createSampleWeeklyRoutine() async {
+    await db.transaction(() async {
+      final existing = await rows("SELECT id FROM routine_blocks WHERE block_kind='weekday' LIMIT 1");
+      if (existing.isNotEmpty) throw StateError('Já existem blocos na rotina semanal.');
+      const samples = [
+        (weekday: 1, title: 'Caminhada e alongamento', category: 'Exercício', start: 7 * 60, end: 7 * 60 + 45),
+        (weekday: 1, title: 'Trabalho focado', category: 'Trabalho', start: 8 * 60, end: 12 * 60),
+        (weekday: 1, title: 'Estudo dirigido', category: 'Estudo', start: 19 * 60, end: 20 * 60),
+        (weekday: 2, title: 'Leitura matinal', category: 'Leitura', start: 7 * 60 + 30, end: 8 * 60 + 15),
+        (weekday: 2, title: 'Trabalho focado', category: 'Trabalho', start: 8 * 60 + 30, end: 12 * 60),
+        (weekday: 2, title: 'Academia', category: 'Exercício', start: 18 * 60 + 30, end: 19 * 60 + 30),
+        (weekday: 3, title: 'Caminhada e alongamento', category: 'Exercício', start: 7 * 60, end: 7 * 60 + 45),
+        (weekday: 3, title: 'Trabalho focado', category: 'Trabalho', start: 8 * 60, end: 12 * 60),
+        (weekday: 3, title: 'Estudo dirigido', category: 'Estudo', start: 19 * 60, end: 20 * 60),
+        (weekday: 4, title: 'Leitura matinal', category: 'Leitura', start: 7 * 60 + 30, end: 8 * 60 + 15),
+        (weekday: 4, title: 'Trabalho focado', category: 'Trabalho', start: 8 * 60 + 30, end: 12 * 60),
+        (weekday: 4, title: 'Academia', category: 'Exercício', start: 18 * 60 + 30, end: 19 * 60 + 30),
+        (weekday: 5, title: 'Caminhada e alongamento', category: 'Exercício', start: 7 * 60, end: 7 * 60 + 45),
+        (weekday: 5, title: 'Trabalho focado', category: 'Trabalho', start: 8 * 60, end: 12 * 60),
+        (weekday: 5, title: 'Revisão da semana', category: 'Estudo', start: 18 * 60, end: 19 * 60),
+        (weekday: 6, title: 'Projeto pessoal', category: 'Estudo', start: 9 * 60 + 30, end: 11 * 60),
+        (weekday: 7, title: 'Planejamento da semana', category: 'Rotina', start: 10 * 60, end: 11 * 60),
+        (weekday: 7, title: 'Leitura livre', category: 'Leitura', start: 17 * 60, end: 18 * 60),
+      ];
+      final now = timestamp();
+      for (final sample in samples) {
+        await execute('''INSERT INTO routine_blocks(id,title,category,start_minute,end_minute,block_kind,weekday,specific_date,template_name,goal_id,hobby_id,created_at,updated_at)
+          VALUES(?,?,?,?,?,'weekday',?,NULL,?,NULL,NULL,?,?)''', [
+          newId(), sample.title, sample.category, sample.start, sample.end, sample.weekday, 'Exemplo', now, now,
+        ]);
+      }
+    });
+    for (final category in const ['Exercício', 'Trabalho', 'Estudo', 'Leitura', 'Rotina']) {
+      await _rememberCategory(category, 'routine');
+    }
+  }
+
   // Hobbies ----------------------------------------------------------------
   Future<List<Map<String, Object?>>> getHobbies({bool includeArchived = false}) => rows(
         'SELECT * FROM hobbies ${includeArchived ? '' : 'WHERE is_active=1'} ORDER BY name COLLATE NOCASE',

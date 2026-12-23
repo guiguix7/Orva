@@ -72,5 +72,6 @@ object OrvaWidgetCatalog {
         HabitsWidgetProvider::class.java,
         StudyWidgetProvider::class.java,
         AgendaWidgetProvider::class.java,
+        RoutineWidgetProvider::class.java,
     )
 }

@@ -23,6 +23,7 @@ const _maxTasks = 4;
 const _maxGoals = 3;
 const _maxHabits = 4;
 const _maxAgenda = 3;
+const _maxRoutine = 4;
 
 final class WidgetSnapshot {
   const WidgetSnapshot({
@@ -37,6 +38,7 @@ final class WidgetSnapshot {
     required this.habits,
     required this.study,
     required this.agenda,
+    required this.routine,
   });
 
   /// Content-free state for lock screens and first run.
@@ -58,6 +60,7 @@ final class WidgetSnapshot {
     habits: const WidgetHabitList(),
     study: const WidgetStudy.empty(),
     agenda: const WidgetAgendaList(),
+    routine: const WidgetRoutineList(),
   );
 
   factory WidgetSnapshot.empty(DateTime now) => WidgetSnapshot(
@@ -78,6 +81,7 @@ final class WidgetSnapshot {
     habits: const WidgetHabitList(),
     study: const WidgetStudy.empty(),
     agenda: const WidgetAgendaList(),
+    routine: const WidgetRoutineList(),
   );
 
   final DateTime generatedAt;
@@ -91,6 +95,7 @@ final class WidgetSnapshot {
   final WidgetHabitList habits;
   final WidgetStudy study;
   final WidgetAgendaList agenda;
+  final WidgetRoutineList routine;
 
   Map<String, Object?> toJson() => {
     'schemaVersion': widgetSnapshotSchemaVersion,
@@ -105,6 +110,7 @@ final class WidgetSnapshot {
     'habits': habits.toJson(),
     'study': study.toJson(),
     'agenda': agenda.toJson(),
+    'routine': routine.toJson(),
   };
 }
 
@@ -365,6 +371,41 @@ final class WidgetAgendaList {
   };
 }
 
+final class WidgetRoutineItem {
+  const WidgetRoutineItem({
+    required this.timeLabel,
+    required this.title,
+    required this.subtitle,
+    required this.isLive,
+  });
+
+  final String timeLabel;
+  final String title;
+  final String subtitle;
+  final bool isLive;
+
+  Map<String, Object?> toJson() => {
+    'timeLabel': timeLabel,
+    'title': title,
+    'subtitle': subtitle,
+    'isLive': isLive,
+  };
+}
+
+/// Today's planned routine blocks (weekday routine and dated blocks) in time
+/// order. This is a projection of the same calendar entries the Home uses.
+final class WidgetRoutineList {
+  const WidgetRoutineList({this.items = const [], this.summary = ''});
+
+  final List<WidgetRoutineItem> items;
+  final String summary;
+
+  Map<String, Object?> toJson() => {
+    'summary': summary,
+    'items': [for (final item in items) item.toJson()],
+  };
+}
+
 /// Builds the sanitized snapshot from already-loaded projections.
 ///
 /// [comparison] must be the same summary the comparison screen shows; no new
@@ -511,6 +552,39 @@ WidgetSnapshot buildWidgetSnapshot({
         : '${upcoming.length} ${upcoming.length == 1 ? 'próximo bloco' : 'próximos blocos'}',
   );
 
+  final routineItems = overview.items
+      .where((item) => item.entry.kind == CalendarEntryKind.plannedBlock)
+      .toList();
+  final routineSummary = routineItems.isEmpty
+      ? 'Nenhum bloco de rotina para hoje.'
+      : routineItems.length <= _maxRoutine
+      ? '${routineItems.length} ${routineItems.length == 1 ? 'bloco' : 'blocos'} na rotina de hoje'
+      : 'Mostrando $_maxRoutine de ${routineItems.length} blocos de hoje';
+  final routine = WidgetRoutineList(
+    items: [
+      for (final item in routineItems.take(_maxRoutine))
+        WidgetRoutineItem(
+          timeLabel:
+              '${_clock(item.entry.startMinute)}–${_clock(item.entry.endMinute)}',
+          title: _clean(item.entry.title, 44),
+          subtitle: _clean(
+            [
+              item.entry.category,
+              switch (item.phase) {
+                HomeEntryPhase.live => 'agora',
+                HomeEntryPhase.upcoming => 'planejado',
+                HomeEntryPhase.past => 'horário passou',
+                HomeEntryPhase.realized => 'planejado',
+              },
+            ].where((value) => value.trim().isNotEmpty).join(' · '),
+            36,
+          ),
+          isLive: item.phase == HomeEntryPhase.live,
+        ),
+    ],
+    summary: routineSummary,
+  );
+
   final progress = WidgetProgress(
     plannedLabel: _duration(overview.plannedMinutes),
     executedLabel: _duration(overview.executedMinutes),
@@ -546,6 +620,7 @@ WidgetSnapshot buildWidgetSnapshot({
     habits: habitList,
     study: studySnapshot,
     agenda: agenda,
+    routine: routine,
   );
 }
 

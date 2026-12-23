@@ -191,6 +191,49 @@ void main() {
     expect(snapshot.agenda.items.first.title, 'Faculdade');
     expect(snapshot.agenda.items.first.isLive, isTrue);
     expect(snapshot.agenda.items.length, 2);
+
+    expect(snapshot.routine.summary, '3 blocos na rotina de hoje');
+    expect(snapshot.routine.items.length, 3);
+    expect(snapshot.routine.items.first.title, 'Treino');
+    expect(snapshot.routine.items[1].title, 'Faculdade');
+    expect(snapshot.routine.items[1].isLive, isTrue);
+    expect(snapshot.routine.items[2].subtitle, 'Leitura · planejado');
+  });
+
+  test('routine summary admits when more blocks exist than rendered', () {
+    final now = DateTime(2026, 11, 16, 13, 30);
+    final snapshot = buildWidgetSnapshot(
+      now: now,
+      locked: false,
+      overview: HomeOverview.build(
+        entries: [
+          for (var index = 0; index < 6; index++)
+            entry(
+              id: 'bloco-$index',
+              kind: CalendarEntryKind.plannedBlock,
+              title: 'Bloco ${index + 1}',
+              start: (8 + index) * 60,
+              end: (8 + index) * 60 + 45,
+            ),
+        ],
+        now: now,
+      ),
+      checklist: ChecklistDigest.empty,
+      checklistItems: const [],
+      goals: const [],
+      study: const StudyDigest(
+        minutes: 0,
+        sessions: 0,
+        reviews: 0,
+        studyDays: 0,
+      ),
+      habits: HabitReport.empty,
+      comparison: const ComparisonSummary.empty(),
+      betoName: 'Beto',
+      alfredoName: 'Alfredo',
+    );
+    expect(snapshot.routine.items.length, 4);
+    expect(snapshot.routine.summary, 'Mostrando 4 de 6 blocos de hoje');
   });
 
   test('locked snapshot contains no user content', () {
@@ -201,6 +244,7 @@ void main() {
     expect(snapshot.goals.items, isEmpty);
     expect(snapshot.habits.items, isEmpty);
     expect(snapshot.agenda.items, isEmpty);
+    expect(snapshot.routine.items, isEmpty);
     expect(snapshot.comparison.alfredoPercent, isNull);
     final json = snapshot.toJson().toString();
     expect(json.contains('Faculdade'), isFalse);
@@ -237,6 +281,8 @@ void main() {
     expect(snapshot.habits.percent, isNull);
     expect(snapshot.comparison.statusLabel, 'Sem critérios ativos');
     expect(snapshot.agenda.items, isEmpty);
+    expect(snapshot.routine.items, isEmpty);
+    expect(snapshot.routine.summary, 'Nenhum bloco de rotina para hoje.');
   });
 
   test('long and multiline titles are bounded and flattened', () {
@@ -280,7 +326,7 @@ void main() {
     expect(json['generatedAtMillis'], isA<int>());
     expect(
       json.keys,
-      containsAll(['today', 'progress', 'tasks', 'comparison']),
+      containsAll(['today', 'progress', 'tasks', 'comparison', 'routine']),
     );
     expect(json.toString().toLowerCase().contains('note'), isFalse);
     expect(json.toString().toLowerCase().contains('journal'), isFalse);

@@ -1,6 +1,6 @@
 # Orva — Verified Repository Snapshot
 
-Audit baseline: main at commit 60ff93a, dated 2026-11-17, plus the v2.2.0 release packaging described below. This is a snapshot, not a guarantee that main has not changed. Re-check HEAD before implementation.
+Audit baseline: main at commit 10ac505, dated 2026-12-23, plus the checklist-refresh / weekly-routine / routine-widget slice described below. This is a snapshot, not a guarantee that main has not changed. Re-check HEAD before implementation.
 
 ## 1. Confirmed repository facts
 
@@ -23,9 +23,9 @@ Audit baseline: main at commit 60ff93a, dated 2026-11-17, plus the v2.2.0 releas
 | Area | Evidence | Interpretation |
 |---|---|---|
 | Home | lib/features/home/home_page.dart, home_widgets.dart, lib/core/domain/home_overview.dart, lib/core/domain/home_dashboard.dart | Command center: planned vs executed time with a 24h ribbon, day-allocation donut chart, live/next activity, compact timeline with now marker, checklist and obligation priorities, weekly hobbies with session counts and targets, rolling 7-day habit consistency, goals, study evidence, Beto-vs-Alfredo coverage and a rolling seven-day activity chart. Executions, study sessions and hobby sessions are separate sources; executions linked to study/hobby reference types are excluded from the chart total. Summary sections can be hidden through the local `home_hidden_sections` setting. Pure dashboard and overview calculations have unit tests; widget tests cover 390/430/768/1440, dark, empty, large-text and preference states; browser QA evidence in screenshots/home-qa/. |
-| Checklists | lib/features/checklists/ and repository | Existing checklist/occurrence system; investigate reuse before creating missions. |
+| Checklists | lib/features/checklists/ and repository | Existing checklist/occurrence system; investigate reuse before creating missions. The main shell now passes a navigation refresh signal so the tab reloads when the user returns to it instead of showing stale items. |
 | Goals | lib/features/goals/goals_page.dart | CRUD/status/history; inspected editor uses manual progress. |
-| Calendar | lib/features/calendar/, calendar_repository.dart, lib/core/domain/calendar_layout.dart | Day timeline, week and month views over routine blocks, obligations, meal plans and executions. Block editor and weekly templates live in lib/features/routine/routine_editor.dart. |
+| Calendar | lib/features/calendar/, calendar_repository.dart, lib/core/domain/calendar_layout.dart | Day timeline, week and month views over routine blocks, obligations, meal plans and executions. Block editor and weekly templates live in lib/features/routine/routine_editor.dart. `Mais → Rotina semanal` (lib/features/routine/weekly_routine_page.dart) edits recurring weekday blocks once with a summary card, animated day cards and an optional transactional example routine (`createSampleWeeklyRoutine`) when empty; the calendar app bar also links there. Week view creates weekday-recurring blocks by default. |
 | Obligations | lib/core/database/obligations_repository.dart | Recurrence, date exceptions, occurrences, overnight-aware blocks. |
 | Studies | lib/features/studies/study_page.dart and study_repository.dart | Subject/topic/session/review/summary methods exist; completeness requires re-audit. |
 | Nutrition | lib/features/nutrition/nutrition_page.dart and nutrition_repository.dart | Food catalogue, meal plans, actual consumption, nutrition summaries, planned meal blocks. |
@@ -35,7 +35,7 @@ Audit baseline: main at commit 60ff93a, dated 2026-11-17, plus the v2.2.0 releas
 | Notes / journal | lib/features/notes/ and lib/features/journal/ | Local notes and date-based journal. |
 | Countdown | lib/features/countdowns/ | Countdown surface. |
 | Alter egos | lib/features/comparison/, comparison_repository.dart, lib/core/domain/comparison_scoring.dart | Beto vs Alfredo MVP: editable traits, manual check-ins, habit/study-derived evidence, weighted score with coverage. Live projection, no snapshots yet. |
-| Android widgets | android/app/src/main/kotlin/com/appguilherme/orva/widgets/, android/app/src/main/res/layout/orva_widget_*.xml, lib/core/domain/widget_snapshot.dart, lib/core/platform/widget_bridge.dart, lib/core/platform/widget_sync.dart | Eight launcher widgets: Hoje, Tarefas, Progresso, Beto vs Alfredo, Metas, Hábitos, Estudos and Agenda. Flutter publishes a versioned, sanitized snapshot through a MethodChannel; native RemoteViews only render it and deep-link into the app. Protected snapshot when app lock is on. Emulator smoke passed; Today populated/refresh validated 2026-11-17 (v2.1.0); resize/reboot/lock and populated states for the other widgets pending. |
+| Android widgets | android/app/src/main/kotlin/com/appguilherme/orva/widgets/, android/app/src/main/res/layout/orva_widget_*.xml, lib/core/domain/widget_snapshot.dart, lib/core/platform/widget_bridge.dart, lib/core/platform/widget_sync.dart | Nine launcher widgets: Hoje, Tarefas, Progresso, Beto vs Alfredo, Metas, Hábitos, Estudos, Agenda and Rotina (today's planned routine blocks; tap opens `Mais → Rotina semanal`). Flutter publishes a versioned, sanitized snapshot through a MethodChannel; native RemoteViews only render it and deep-link into the app. Protected snapshot when app lock is on. Agenda and Rotina highlight the live block with accent color plus the "agora" label; the routine summary admits when only 4 of more blocks are shown. Emulator smoke passed; Today populated/refresh validated 2026-11-17 (v2.1.0); Routine widget populated state, resize/reboot/lock states pending device evidence. |
 | Profile | lib/features/profile/ | Local profile/body records; sensitive. |
 | Security | lib/features/security/ and lib/core/security/ | PIN/biometric code exists; this is not database encryption. |
 | Developer console | lib/features/settings/developer_console_page.dart | Debug diagnostics; review sanitization before adding logs. |
@@ -44,7 +44,9 @@ Audit baseline: main at commit 60ff93a, dated 2026-11-17, plus the v2.2.0 releas
 
 - The day/week/month calendar now exists. Drag-and-drop move/resize and immutable history are still missing.
 - Goal progress in inspected editor is manual; complete aggregation from linked records was not established.
-- Android widgets are smoke-validated on an emulator and the Today widget was validated with populated data on 2026-11-17: completing a task in-app refreshed the widget to "1 de 1 tarefas" in v2.1.0. Resize, reboot, lock-mode rendering and populated states/tap destinations for the other seven widgets still need acceptance evidence.
+- Android widgets are smoke-validated on an emulator and the Today widget was validated with populated data on 2026-11-17: completing a task in-app refreshed the widget to "1 de 1 tarefas" in v2.1.0. The Routine widget is new after v2.2.0 and still needs emulator/device acceptance evidence; resize, reboot, lock-mode rendering and populated states/tap destinations for the other widgets also remain pending.
+- Android launcher icon now uses an adaptive icon (`mipmap-anydpi-v26/ic_launcher.xml` with vector foreground, #16312E background and monochrome layer). Legacy mipmap PNGs remain for Android 7.x.
+- Windows desktop runner exists (`windows/`, branded title/icon) but was not built on the current machine: Flutter reported missing Visual Studio C++ workload and disabled Developer Mode symlink support. The Flutter web/PWA build (`web/`) and `flutter build web --release` work as an alternative on Windows in Chrome/Edge; web manifest and icons use the Orva brand. `scripts/orva_windows.ps1` starts or reuses a local server and opens the browser, and `scripts/create_orva_shortcut.ps1` creates an Orva desktop shortcut (created and launcher checked with `-NoOpen` on 2026-12-23).
 - Beto/Alfredo comparison exists as a v1 MVP (queries + UI + tests). Missing: immutable closed-period history, per-trait evidence history view, and any XP/analytics coupling.
 - A complete manual + record-derived recurring mission domain was not established. Existing checklists may be reusable but semantics must be reviewed.
 - No complete XP/level/achievement/prestige system was found.
@@ -52,6 +54,15 @@ Audit baseline: main at commit 60ff93a, dated 2026-11-17, plus the v2.2.0 releas
 - Home dashboard section visibility is persisted locally; ordering is fixed and there is no generic dashboard builder.
 - Ollama, vice tracking, workout tracking, and finance tracking were not found implemented.
 - No physical Android-device test evidence was established by this audit.
+
+## 3.1 Validation evidence (2026-12-23)
+
+- `flutter analyze --no-pub`: 0 warnings/errors; pre-existing infos only.
+- `flutter test`: 113 tests passed, including checklist refresh, weekly routine, example routine and routine-widget snapshot summary.
+- `flutter build apk --debug --no-pub`: PASS; includes adaptive icon and the ninth Routine widget.
+- `flutter build web --release`: PASS; Chromium QA exercised Home, More, weekly routine (create example, delete with confirmation, block editor dialog, templates dialog and save template), persistence and widget snapshot console without errors.
+- Android widget/icon device or emulator lifecycle checks: NOT RUN on 2026-12-23; prior emulator evidence covers the eight v2.2 providers only.
+- Native Windows desktop build: BLOCKED by missing Visual Studio C++ workload and disabled Developer Mode symlinks.
 
 ## 4. Documentation discrepancy
 

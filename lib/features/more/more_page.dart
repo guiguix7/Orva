@@ -12,6 +12,7 @@ import '../calendar/calendar_page.dart';
 import '../studies/study_page.dart';
 import '../nutrition/nutrition_page.dart';
 import '../obligations/obligations_page.dart';
+import '../routine/weekly_routine_page.dart';
 import '../settings/settings_page.dart';
 import '../settings/developer_console_page.dart';
 import '../settings/categories_page.dart';
@@ -28,6 +29,8 @@ class MorePage extends StatelessWidget {
     const SizedBox(height: 6),
     Text('Outras áreas do seu espaço pessoal.', style: Theme.of(context).textTheme.bodyMedium),
     const SizedBox(height: 22),
+    _ModuleTile(icon: Icons.event_repeat_rounded, title: 'Rotina semanal', subtitle: 'Escreva uma vez: blocos fixos que se repetem toda semana.', tint: OrvaColors.primary, onTap: () => _open(context, const WeeklyRoutinePage())),
+    const SizedBox(height: 10),
     _ModuleTile(icon: Icons.calendar_month_outlined, title: 'Calendário e tempo', subtitle: 'Dia, semana e mês com timeline, conflitos e tempo livre.', tint: OrvaColors.information, onTap: () => _open(context, const CalendarPage())),
     const SizedBox(height: 10),
     _ModuleTile(icon: Icons.repeat_rounded, title: 'Obrigações recorrentes', subtitle: 'Necessidades fixas, ocorrências, sono noturno e exceções por data.', tint: OrvaColors.information, onTap: () => _open(context, const ObligationsPage())),

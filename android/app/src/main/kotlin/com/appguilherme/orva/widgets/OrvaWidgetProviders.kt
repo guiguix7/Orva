@@ -250,6 +250,60 @@ class StudyWidgetProvider : OrvaWidgetProvider() {
     }
 }
 
+/** Today's planned routine blocks (weekday routine and dated blocks). */
+class RoutineWidgetProvider : OrvaWidgetProvider() {
+    override val layoutRes = R.layout.orva_widget_routine
+    override val route = "routine"
+    override val darkSurface = true
+
+    private val rows = intArrayOf(
+        R.id.widget_routine_row_1,
+        R.id.widget_routine_row_2,
+        R.id.widget_routine_row_3,
+        R.id.widget_routine_row_4,
+    )
+    private val times = intArrayOf(
+        R.id.widget_routine_time_1,
+        R.id.widget_routine_time_2,
+        R.id.widget_routine_time_3,
+        R.id.widget_routine_time_4,
+    )
+    private val titles = intArrayOf(
+        R.id.widget_routine_title_1,
+        R.id.widget_routine_title_2,
+        R.id.widget_routine_title_3,
+        R.id.widget_routine_title_4,
+    )
+    private val subtitles = intArrayOf(
+        R.id.widget_routine_subtitle_1,
+        R.id.widget_routine_subtitle_2,
+        R.id.widget_routine_subtitle_3,
+        R.id.widget_routine_subtitle_4,
+    )
+
+    override fun bind(context: Context, views: RemoteViews, snapshot: WidgetSnapshot) {
+        val routine = snapshot.routine
+        val liveColor = context.getColor(R.color.orva_widget_accent)
+        val titleColor = context.getColor(R.color.orva_widget_dark_text)
+        views.text(R.id.widget_routine_summary, routine.summary)
+        for (index in rows.indices) {
+            val item = routine.items.getOrNull(index)
+            views.visible(rows[index], item != null)
+            if (item != null) {
+                views.text(times[index], item.timeLabel)
+                views.text(titles[index], item.title)
+                views.setTextColor(titles[index], if (item.isLive) liveColor else titleColor)
+                views.text(subtitles[index], item.subtitle)
+            }
+        }
+        val empty = routine.items.isEmpty()
+        views.visible(R.id.widget_routine_empty, empty)
+        if (empty) {
+            views.text(R.id.widget_routine_empty, routine.summary)
+        }
+    }
+}
+
 /** Next planned blocks for today. */
 class AgendaWidgetProvider : OrvaWidgetProvider() {
     override val layoutRes = R.layout.orva_widget_agenda
@@ -279,6 +333,8 @@ class AgendaWidgetProvider : OrvaWidgetProvider() {
 
     override fun bind(context: Context, views: RemoteViews, snapshot: WidgetSnapshot) {
         val agenda = snapshot.agenda
+        val liveColor = context.getColor(R.color.orva_widget_accent)
+        val titleColor = context.getColor(R.color.orva_widget_dark_text)
         views.text(R.id.widget_agenda_summary, agenda.summary)
         for (index in rows.indices) {
             val item = agenda.items.getOrNull(index)
@@ -286,6 +342,7 @@ class AgendaWidgetProvider : OrvaWidgetProvider() {
             if (item != null) {
                 views.text(times[index], item.timeLabel)
                 views.text(titles[index], item.title)
+                views.setTextColor(titles[index], if (item.isLive) liveColor else titleColor)
                 views.text(subtitles[index], item.subtitle)
             }
         }

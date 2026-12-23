@@ -15,6 +15,7 @@ import '../executions/executions_page.dart';
 import '../nutrition/nutrition_page.dart';
 import '../obligations/obligations_page.dart';
 import '../routine/routine_editor.dart';
+import '../routine/weekly_routine_page.dart';
 import 'calendar_views.dart';
 
 enum CalendarViewMode { day, week, month }
@@ -156,7 +157,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
       duplicate: duplicate,
       initialDate: _editorDate,
       initialStartMinute: startMinute,
-      initialBlockKind: 'date',
+      initialBlockKind: _mode == CalendarViewMode.week ? 'weekday' : 'date',
     );
     await _load();
   }
@@ -368,6 +369,18 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             tooltip: 'Voltar para hoje',
             onPressed: () => _goTo(DateTime.now()),
             icon: const Icon(Icons.today_outlined),
+          ),
+          IconButton(
+            tooltip: 'Rotina semanal',
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const WeeklyRoutinePage(),
+                ),
+              );
+              await _load();
+            },
+            icon: const Icon(Icons.event_repeat_rounded),
           ),
           IconButton(
             tooltip: 'Modelos semanais',

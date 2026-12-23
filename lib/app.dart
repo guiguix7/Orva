@@ -18,6 +18,7 @@ import 'features/goals/goals_page.dart';
 import 'features/habits/habits_page.dart';
 import 'features/home/home_page.dart';
 import 'features/more/more_page.dart';
+import 'features/routine/weekly_routine_page.dart';
 import 'features/security/lock_screen.dart';
 import 'features/studies/study_page.dart';
 
@@ -113,6 +114,7 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
       'habits' => const HabitsPage(),
       'study' => const StudyPage(),
       'agenda' => const CalendarPage(),
+      'routine' => const WeeklyRoutinePage(),
       // today/progress open the app on Home; there is no separate destination.
       _ => null,
     };
@@ -269,7 +271,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget build(BuildContext context) {
     final pages = [
       HomePage(onNavigate: _goTo, refreshSignal: _navigationRevision),
-      const ChecklistsPage(),
+      ChecklistsPage(refreshSignal: _navigationRevision),
       const GoalsPage(),
       const MorePage(),
     ];

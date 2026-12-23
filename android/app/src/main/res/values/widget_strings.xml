@@ -23,4 +23,7 @@
 
     <string name="orva_widget_agenda_label">Orva Agenda</string>
     <string name="orva_widget_agenda_description">Os próximos blocos planejados para hoje.</string>
+
+    <string name="orva_widget_routine_label">Orva Rotina</string>
+    <string name="orva_widget_routine_description">Os blocos da sua rotina semanal para hoje.</string>
 </resources>

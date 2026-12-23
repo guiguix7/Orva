@@ -23,6 +23,7 @@ data class WidgetSnapshot(
     val habits: HabitList,
     val study: Study,
     val agenda: AgendaList,
+    val routine: RoutineList,
 ) {
     data class Today(
         val phaseLabel: String,
@@ -87,6 +88,15 @@ data class WidgetSnapshot(
 
     data class AgendaList(val summary: String, val items: List<AgendaItem>)
 
+    data class RoutineItem(
+        val timeLabel: String,
+        val title: String,
+        val subtitle: String,
+        val isLive: Boolean,
+    )
+
+    data class RoutineList(val summary: String, val items: List<RoutineItem>)
+
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
 
@@ -112,6 +122,8 @@ data class WidgetSnapshot(
                     habits = json.optJSONObject("habits")?.toHabitList() ?: HabitList("", null, emptyList()),
                     study = json.optJSONObject("study")?.toStudy() ?: emptyStudy(),
                     agenda = json.optJSONObject("agenda")?.toAgendaList() ?: AgendaList("", emptyList()),
+                    routine = json.optJSONObject("routine")?.toRoutineList()
+                        ?: RoutineList("", emptyList()),
                 )
             } catch (_: Exception) {
                 null
@@ -193,6 +205,18 @@ data class WidgetSnapshot(
             summary = optString("summary"),
             items = optJSONArray("items").mapObjects {
                 AgendaItem(
+                    timeLabel = it.optString("timeLabel"),
+                    title = it.optString("title"),
+                    subtitle = it.optString("subtitle"),
+                    isLive = it.optBoolean("isLive", false),
+                )
+            },
+        )
+
+        private fun JSONObject.toRoutineList() = RoutineList(
+            summary = optString("summary"),
+            items = optJSONArray("items").mapObjects {
+                RoutineItem(
                     timeLabel = it.optString("timeLabel"),
                     title = it.optString("title"),
                     subtitle = it.optString("subtitle"),

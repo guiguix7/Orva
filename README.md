@@ -43,7 +43,8 @@ The product follows a few non-negotiable principles:
 |---|---|
 | **Home** | Daily command center: planned vs. executed time, 24h ribbon, next activity, day timeline, priorities, day-allocation chart, weekly hobbies, habit consistency, goals and study evidence. |
 | **Calendar & time blocking** | Day, week and month views over routine blocks, obligations, meals and real executions. Overlap detection, overnight intervals and free-time calculation. |
-| **Checklists & routines** | One-off lists, daily/specific-weekday recurrence and reusable templates; per-occurrence completion and history. Routine blocks can be weekday- or date-specific. |
+| **Weekly routine** | `Mais → Rotina semanal`: write weekday blocks once and they repeat every week, with templates, editing, deletion and an optional example routine from the empty state. |
+| **Checklists** | One-off lists, daily/specific-weekday recurrence and reusable templates; per-occurrence completion and history. The tab refreshes when you return to it. |
 | **Goals** | Progress history, categories, deadlines, parent goals, completion, reopening and archiving. |
 | **Habits** | Quantitative habits with custom units, active weekdays and a rolling 7-day consistency view. |
 | **Hobbies** | Weekly targets and real session records, with weekly totals on Home. |
@@ -51,7 +52,7 @@ The product follows a few non-negotiable principles:
 | **Nutrition** | Food catalogue, planned meals and recorded consumption. |
 | **Notes & journal** | Local notes with tags and search; one journal entry per date with optional mood. |
 | **Alter egos** | Fixed Beto-vs-Alfredo comparison with explicit periods, weighted traits, manual check-ins and habit/study-derived evidence. |
-| **Android widgets** | Eight launcher widgets (Today, Tasks, Progress, Beto vs. Alfredo, Goals, Habits, Studies, Agenda) rendered from a sanitized, versioned snapshot. |
+| **Android widgets** | Nine launcher widgets (Today, Tasks, Progress, Beto vs. Alfredo, Goals, Habits, Studies, Agenda, Routine) rendered from a sanitized, versioned snapshot. |
 | **Backup & lock** | Versioned JSON export/import inside a transaction, local PIN/biometric lock and sanitized diagnostics. |
 
 > Notifications, missions/XP, cloud sync and AI are roadmap items, not shipped
@@ -68,7 +69,7 @@ The product follows a few non-negotiable principles:
 | Backup | `file_picker`, `cross_file`, `share_plus` |
 | Security | `local_auth` for biometrics; local PIN flow |
 | Optional cloud | Firebase Core/Auth and Google Sign-In, initialized opportunistically |
-| Platform | Android (primary), with MethodChannel + RemoteViews widgets |
+| Platform | Android (primary) with MethodChannel + RemoteViews widgets; Flutter web/PWA; Windows desktop runner included |
 
 No code generation is required: the Drift schema and migrations live in
 `lib/core/database/app_database.dart`, currently at schema **v6**. Backups use
@@ -80,6 +81,8 @@ format **v6** and can import v3–v5.
 - **Android SDK** with an emulator or device. The app uses `minSdk 24`
   (Android 7.0), `targetSdk 36` and **Java 17**.
 - For iOS/macOS builds: Xcode and CocoaPods on macOS (not validated in CI).
+- For native Windows builds: Visual Studio with the **Desktop development with
+  C++** workload and Windows **Developer Mode** (needed for plugin symlinks).
 - Optional: a local Firebase configuration if you want to exercise the optional
   authentication scaffolding. The app still starts without it.
 
@@ -110,6 +113,27 @@ flutter build apk --debug     # development
 flutter build apk --release   # release APK
 ```
 
+Run on Windows:
+
+```bash
+# Native desktop (needs Visual Studio C++ workload + Developer Mode)
+flutter run -d windows
+flutter build windows --release
+
+# No Visual Studio? Use the same app in Chrome/Edge as a local web/PWA build
+flutter run -d chrome
+flutter build web --release
+```
+
+To open the local web build with one click, run the launcher or create a
+desktop shortcut named **Orva** (starts the local server when needed and opens
+the browser):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\orva_windows.ps1
+powershell -ExecutionPolicy Bypass -File scripts\create_orva_shortcut.ps1
+```
+
 Run the integration flow (create, read and delete a note):
 
 ```bash
@@ -135,7 +159,7 @@ lib/
 │   └── logging/              # local, sanitized diagnostics
 ├── features/
 │   ├── home/                 # command center and quick actions
-│   ├── calendar/ routine/    # time blocking, agenda and templates
+│   ├── calendar/ routine/    # time blocking, weekly routine, templates
 │   ├── checklists/           # lists, occurrences and history
 │   ├── goals/ habits/ hobbies/
 │   ├── studies/ nutrition/
@@ -145,6 +169,9 @@ lib/
 │   ├── obligations/          # recurring obligations and exceptions
 │   └── settings/ profile/ security/
 android/                      # Android host, widgets, layouts and resources
+web/                          # PWA shell, manifest, icons and SQLite wasm
+windows/                      # Windows desktop runner and resources
+scripts/                      # Windows launcher and desktop-shortcut helper
 test/                         # unit and widget tests
 integration_test/             # on-device flow tests
 docs/                         # product, architecture, specs and assets

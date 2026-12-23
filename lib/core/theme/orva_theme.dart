@@ -126,7 +126,23 @@ ThemeData buildOrvaLightTheme() {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: OrvaColors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 12,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      titleTextStyle: const TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w700, color: OrvaColors.text, fontFamily: 'Inter', fontFamilyFallback: ['Roboto', 'sans-serif']),
+      contentTextStyle: const TextStyle(fontSize: 14, height: 1.5, color: OrvaColors.secondaryText, fontFamily: 'Inter', fontFamilyFallback: ['Roboto', 'sans-serif']),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: OrvaColors.surface,
+      modalBackgroundColor: OrvaColors.surface,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     ),
     visualDensity: VisualDensity.standard,
   );
@@ -173,6 +189,21 @@ ThemeData buildOrvaDarkTheme() {
       bodySmall: TextStyle(fontSize: 13, height: 1.4, color: OrvaColors.darkSecondary),
     ),
     navigationBarTheme: const NavigationBarThemeData(backgroundColor: OrvaColors.darkSurface, indicatorColor: Color(0xFF334742), elevation: 0, height: 72),
-    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16)),
+    dialogTheme: DialogThemeData(
+      backgroundColor: OrvaColors.darkSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 12,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      titleTextStyle: const TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w700, color: OrvaColors.darkText, fontFamily: 'Inter', fontFamilyFallback: ['Roboto', 'sans-serif']),
+      contentTextStyle: const TextStyle(fontSize: 14, height: 1.5, color: OrvaColors.darkSecondary, fontFamily: 'Inter', fontFamilyFallback: ['Roboto', 'sans-serif']),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: OrvaColors.darkSurface,
+      modalBackgroundColor: OrvaColors.darkSurface,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    ),
   );
 }

@@ -14,7 +14,7 @@ import com.appguilherme.orva.R
 const val WIDGET_ROUTE_EXTRA = "com.appguilherme.orva.widget.route"
 
 /**
- * Shared lifecycle for the eight Orva widgets.
+ * Shared lifecycle for the nine Orva widgets.
  *
  * The provider renders a previously validated snapshot and opens a validated
  * in-app destination. It never reads the database, runs domain rules or writes

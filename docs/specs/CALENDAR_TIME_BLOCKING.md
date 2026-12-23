@@ -86,7 +86,8 @@ Delivered:
 - Month view: Monday-first six-week grid, discreet activity dots, today/selected states, and a selected-day preview that opens the day view.
 - Sources stay separate and are labelled: routine blocks (editable, planned), obligations and meal plans (read-only, planned commitments), executions (read-only, real spent time). Planned time never counts as executed and executions never consume free-time slots.
 - Summary strip: planned (union, no double counting), free time, executed time when evidence exists, and conflict count.
-- `routine_editor.dart` holds the shared block editor and templates dialog; the editor now accepts an initial start time and block kind so the timeline can create blocks at the tapped hour.
+- `routine_editor.dart` holds the shared block editor and templates dialog; the editor accepts an initial start time, block kind and weekday so the timeline or weekly routine page can create blocks at the tapped context. Labels now distinguish "Toda semana (repete no dia escolhido)" from "Somente nesta data".
+- `lib/features/routine/weekly_routine_page.dart` (`Mais → Rotina semanal`) is the dedicated weekly routine surface: a summary card (blocks, weekly minutes, active days), seven weekday cards over the same `routine_blocks` weekday rows, add/edit/delete per day, templates access, and widget snapshot refresh after changes. A block written once repeats every week; week-view creation defaults to a weekday block. When no weekday block exists, an explicit "Criar rotina de exemplo" action inserts a clearly sample weekday routine in one transaction (`OrvaRepository.createSampleWeeklyRoutine`); it never overwrites existing routine data and is not automatic.
 
 Projection rules:
 

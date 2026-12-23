@@ -9,7 +9,12 @@ import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
 
 class ChecklistsPage extends ConsumerStatefulWidget {
-  const ChecklistsPage({super.key});
+  const ChecklistsPage({super.key, this.refreshSignal = 0});
+
+  /// Changes when the shell navigates between main tabs, so returning to this
+  /// tab reloads records written by other screens (Home, widgets, etc.).
+  final int refreshSignal;
+
   @override
   ConsumerState<ChecklistsPage> createState() => _ChecklistsPageState();
 }
@@ -23,8 +28,16 @@ class _ChecklistsPageState extends ConsumerState<ChecklistsPage> {
   @override
   void initState() { super.initState(); _load(); }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  @override
+  void didUpdateWidget(covariant ChecklistsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshSignal != widget.refreshSignal) {
+      _load(showLoading: false);
+    }
+  }
+
+  Future<void> _load({bool showLoading = true}) async {
+    if (showLoading) setState(() => _loading = true);
     try {
       final repo = ref.read(repositoryProvider);
       final values = await Future.wait<Object?>([
