@@ -8,6 +8,8 @@ import '../../core/database/calendar_repository.dart';
 import '../../core/database/orva_repository.dart';
 import '../../core/domain/calendar_layout.dart';
 import '../../core/domain/orva_calculations.dart';
+import '../../core/integrations/google_calendar.dart';
+import '../../core/logging/orva_diagnostics.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/theme/orva_tokens.dart';
 import '../../core/widgets/orva_widgets.dart';
@@ -17,6 +19,7 @@ import '../obligations/obligations_page.dart';
 import '../routine/routine_editor.dart';
 import '../routine/weekly_routine_page.dart';
 import 'calendar_views.dart';
+import 'google_calendar_sheet.dart';
 
 enum CalendarViewMode { day, week, month }
 
@@ -51,6 +54,10 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   Map<String, List<CalendarEntry>> _week = const {};
   Map<String, int> _monthCounts = const {};
   String? _pendingEntryId;
+  List<GoogleCalendarEvent> _googleEvents = const [];
+  String? _googleRangeKey;
+  String? _googleError;
+  int _loadToken = 0;
 
   @override
   void initState() {
@@ -66,7 +73,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   DateTime get _editorDate =>
       _mode == CalendarViewMode.month ? _selectedMonthDay : _anchor;
 
-  Future<void> _load() async {
+  Future<void> _load({bool forceGoogle = false}) async {
+    final loadToken = ++_loadToken;
     setState(() => _loading = true);
     try {
       final repo = ref.read(repositoryProvider);
@@ -82,18 +90,145 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
           counts = await repo.loadMonthActivity(_anchor);
           entries = await repo.loadCalendarEntries(_selectedMonthDay);
       }
-      if (!mounted) return;
+      final range = _googleRange();
+      final google = await _loadGoogleEvents(
+        range.start,
+        range.end,
+        rangeKey: range.key,
+        force: forceGoogle,
+      );
+      if (google.events.isNotEmpty) {
+        switch (_mode) {
+          case CalendarViewMode.day:
+            entries = <CalendarEntry>[
+              ...entries,
+              ...googleEventsToCalendarEntries(google.events, _anchor),
+            ]..sort(_compareCalendarEntries);
+          case CalendarViewMode.week:
+            final previousWeek = week;
+            week = <String, List<CalendarEntry>>{
+              for (final day in weekDays(_anchor))
+                localDateKey(day): <CalendarEntry>[
+                  ...?previousWeek[localDateKey(day)],
+                  ...googleEventsToCalendarEntries(google.events, day),
+                ]..sort(_compareCalendarEntries),
+            };
+          case CalendarViewMode.month:
+            final grid = monthGridDays(_anchor);
+            final mergedCounts = Map<String, int>.from(counts);
+            for (final day in grid) {
+              final dayCount = googleEventsToCalendarEntries(
+                google.events,
+                day,
+              ).length;
+              if (dayCount == 0) continue;
+              final key = localDateKey(day);
+              mergedCounts[key] = (mergedCounts[key] ?? 0) + dayCount;
+            }
+            counts = mergedCounts;
+            entries = <CalendarEntry>[
+              ...entries,
+              ...googleEventsToCalendarEntries(
+                google.events,
+                _selectedMonthDay,
+              ),
+            ]..sort(_compareCalendarEntries);
+        }
+      }
+      if (!mounted || loadToken != _loadToken) return;
       setState(() {
         _entries = entries;
         _week = week;
         _monthCounts = counts;
+        _googleEvents = google.events;
+        _googleRangeKey = google.rangeKey;
+        _googleError = google.error;
         _loading = false;
       });
       _openInitialEntryIfNeeded();
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || loadToken != _loadToken) return;
       setState(() => _loading = false);
       showOrvaError(context, error);
+    }
+  }
+
+  ({DateTime start, DateTime end, String key}) _googleRange() {
+    late DateTime start;
+    late DateTime end;
+    switch (_mode) {
+      case CalendarViewMode.day:
+        start = _anchor;
+        end = DateTime(_anchor.year, _anchor.month, _anchor.day + 1);
+      case CalendarViewMode.week:
+        final days = weekDays(_anchor);
+        start = days.first;
+        end = DateTime(days.last.year, days.last.month, days.last.day + 1);
+      case CalendarViewMode.month:
+        final days = monthGridDays(_anchor);
+        start = days.first;
+        end = DateTime(days.last.year, days.last.month, days.last.day + 1);
+    }
+    return (
+      start: start,
+      end: end,
+      key: '${localDateKey(start)}:${localDateKey(end)}',
+    );
+  }
+
+  Future<({List<GoogleCalendarEvent> events, String? rangeKey, String? error})>
+  _loadGoogleEvents(
+    DateTime start,
+    DateTime end, {
+    required String rangeKey,
+    required bool force,
+  }) async {
+    final service = ref.read(googleCalendarServiceProvider);
+    if (!service.isConnected) {
+      return (
+        events: const <GoogleCalendarEvent>[],
+        rangeKey: null,
+        error: null,
+      );
+    }
+    if (!force && _googleRangeKey == rangeKey && _googleError == null) {
+      return (events: _googleEvents, rangeKey: rangeKey, error: null);
+    }
+    try {
+      final events = await service.listEvents(start, end);
+      return (events: events, rangeKey: rangeKey, error: null);
+    } on GoogleCalendarException catch (error) {
+      return (
+        events: const <GoogleCalendarEvent>[],
+        rangeKey: null,
+        error: error.message,
+      );
+    } catch (error, stackTrace) {
+      OrvaDiagnostics.instance.recordException(
+        error,
+        stackTrace,
+        category: 'google-calendar',
+        module: 'integration',
+        severity: DiagnosticSeverity.warning,
+      );
+      return (
+        events: const <GoogleCalendarEvent>[],
+        rangeKey: null,
+        error: 'Não foi possível carregar o Google Agenda agora.',
+      );
+    }
+  }
+
+  Future<void> _openGoogleSheet() async {
+    final created = await showGoogleCalendarSheet(
+      context,
+      selectedDate: _editorDate,
+      onChanged: () => _load(forceGoogle: true),
+    );
+    if (!mounted) return;
+    if (created == true) {
+      await _load(forceGoogle: true);
+      if (mounted) showOrvaMessage(context, 'Evento criado no Google Agenda.');
     }
   }
 
@@ -204,6 +339,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
       CalendarEntryKind.mealPlan => NutritionPage(initialDate: _anchor),
       CalendarEntryKind.execution => const ExecutionsPage(),
       CalendarEntryKind.plannedBlock => null,
+      CalendarEntryKind.googleEvent => null,
     };
     if (page == null) return;
     await Navigator.of(context)
@@ -218,11 +354,13 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
       CalendarEntryKind.obligation => 'Obrigação recorrente',
       CalendarEntryKind.mealPlan => 'Refeição planejada',
       CalendarEntryKind.execution => 'Realizado',
+      CalendarEntryKind.googleEvent => 'Google Agenda',
     };
     final status = switch (entry.status) {
       'completed' => 'Concluído',
       'skipped' => 'Ignorado neste dia',
       'planned' => 'Ainda planejado',
+      'all_day' => 'Dia inteiro',
       _ => null,
     };
     final action = await showModalBottomSheet<String>(
@@ -247,7 +385,9 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '$kindLabel · ${entry.category}',
+                    entry.kind == CalendarEntryKind.googleEvent
+                        ? kindLabel
+                        : '$kindLabel · ${entry.category}',
                     style: Theme.of(sheet).textTheme.bodySmall,
                   ),
                 ],
@@ -263,6 +403,13 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                 const SizedBox(height: 4),
                 Text(
                   'Estado: $status',
+                  style: Theme.of(sheet).textTheme.bodySmall,
+                ),
+              ],
+              if (entry.kind == CalendarEntryKind.googleEvent) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Evento somente leitura no Orva. Para alterar ou excluir, use o Google Agenda.',
                   style: Theme.of(sheet).textTheme.bodySmall,
                 ),
               ],
@@ -283,7 +430,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                       icon: const Icon(Icons.copy_all_outlined, size: 18),
                       label: const Text('Duplicar'),
                     ),
-                  if (!entry.isEditable)
+                  if (!entry.isEditable &&
+                      entry.kind != CalendarEntryKind.googleEvent)
                     OutlinedButton.icon(
                       onPressed: () => Navigator.pop(sheet, 'open'),
                       icon: const Icon(Icons.open_in_new_rounded, size: 18),
@@ -292,6 +440,12 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
                             ? 'Ver execuções'
                             : 'Abrir origem',
                       ),
+                    ),
+                  if (entry.kind == CalendarEntryKind.googleEvent)
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.pop(sheet),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      label: const Text('Fechar'),
                     ),
                   if (entry.isEditable)
                     TextButton(
@@ -361,6 +515,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   @override
   Widget build(BuildContext context) {
     final summary = DaySummary.of(_entries);
+    final googleService = ref.watch(googleCalendarServiceProvider);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Calendário'),
@@ -390,6 +545,16 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             },
             icon: const Icon(Icons.view_week_outlined),
           ),
+          IconButton(
+            tooltip: 'Google Agenda',
+            onPressed: _openGoogleSheet,
+            icon: Icon(
+              googleService.isConnected
+                  ? Icons.event_available_rounded
+                  : Icons.event_available_outlined,
+              color: googleService.isConnected ? OrvaColors.primary : null,
+            ),
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -401,6 +566,11 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
       body: Column(
         children: [
           _buildToolbar(context),
+          if (_googleError != null)
+            _GoogleErrorBanner(
+              message: _googleError!,
+              onTap: _openGoogleSheet,
+            ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -760,7 +930,16 @@ class _SelectedDayPreview extends StatelessWidget {
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ),
-                    if (entry.isExecuted)
+                    if (entry.isGoogleEvent)
+                      Text(
+                        'Google',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: OrvaColors.information,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )
+                    else if (entry.isExecuted)
                       Text(
                         'realizado',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -968,7 +1147,7 @@ class _DayTimelineState extends State<DayTimeline> {
       child: Semantics(
         button: true,
         label:
-            '${entry.title}, ${formatClock(entry.startMinute)} às ${formatClock(entry.endMinute)}${entry.isExecuted ? ', realizado' : ', planejado'}',
+            '${entry.title}, ${formatClock(entry.startMinute)} às ${formatClock(entry.endMinute)}${entry.isGoogleEvent ? ', Google Agenda' : (entry.isExecuted ? ', realizado' : ', planejado')}',
         child: Material(
           color: Colors.transparent,
           child: InkWell(
@@ -1025,7 +1204,9 @@ class _DayTimelineState extends State<DayTimeline> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              entry.isExecuted
+                              entry.isGoogleEvent
+                                  ? 'Google · ${formatClock(entry.startMinute)} – ${formatClock(entry.endMinute)}'
+                                  : entry.isExecuted
                                   ? 'realizado · ${formatMinutes(entry.durationMinutes)}'
                                   : '${formatClock(entry.startMinute)} – ${formatClock(entry.endMinute)}',
                               maxLines: 1,
@@ -1054,6 +1235,68 @@ class _DayTimelineState extends State<DayTimeline> {
       ),
     );
   }
+}
+
+class _GoogleErrorBanner extends StatelessWidget {
+  const _GoogleErrorBanner({required this.message, required this.onTap});
+
+  final String message;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        OrvaSpace.md,
+        0,
+        OrvaSpace.md,
+        OrvaSpace.xs,
+      ),
+      child: Material(
+        color: OrvaColors.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(OrvaRadius.sm),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(OrvaRadius.sm),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  size: 18,
+                  color: OrvaColors.error,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    message,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: OrvaColors.error,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: OrvaColors.error,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+int _compareCalendarEntries(CalendarEntry a, CalendarEntry b) {
+  final byStart = a.startMinute.compareTo(b.startMinute);
+  if (byStart != 0) return byStart;
+  return a.endMinute.compareTo(b.endMinute);
 }
 
 String _capitalize(String value) =>

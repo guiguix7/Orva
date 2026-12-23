@@ -29,6 +29,23 @@ Orva is designed to be private by default. Personal data stays on the device unl
 - No journal text, private notes, health data or weight is shown in widgets.
 - With the lock enabled, widgets show generic counters and require unlock for actions that change data.
 
+## Google Calendar (optional)
+
+- The integration is disabled by default and only starts when the user taps
+  **Conectar Google Agenda** in Calendar and grants Google OAuth consent.
+- Orva requests the `https://www.googleapis.com/auth/calendar.events` scope to
+  read events from the user's primary Google Calendar for the visible calendar
+  period and to create events only when the user submits the creation form.
+- The OAuth access token is kept in memory for the current app session. It is
+  not written to SQLite, backups, logs or widgets. An optional OAuth client ID
+  override is stored locally as a plain setting (client IDs are public).
+- Google Calendar events are fetched live and remain owned by Google. They are
+  not copied into the local database or included in Android widget snapshots;
+  local-first features continue to work without connecting Google.
+- The user can tap **Desconectar** to clear the session and revoke cached
+  tokens, or revoke access from their Google Account permissions page. Google's
+  own Privacy Policy applies to data stored in Google Calendar.
+
 ## User control
 
 - Users can export and import backups at any time.

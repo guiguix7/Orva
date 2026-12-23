@@ -6,7 +6,13 @@
 /// no second schedule database and no duplicated activity exists.
 library;
 
-enum CalendarEntryKind { plannedBlock, obligation, mealPlan, execution }
+enum CalendarEntryKind {
+  plannedBlock,
+  obligation,
+  mealPlan,
+  execution,
+  googleEvent,
+}
 
 final class CalendarEntry {
   CalendarEntry({
@@ -45,6 +51,8 @@ final class CalendarEntry {
   final String? sourceId;
 
   bool get isExecuted => kind == CalendarEntryKind.execution;
+
+  bool get isGoogleEvent => kind == CalendarEntryKind.googleEvent;
 
   bool get isEditable => kind == CalendarEntryKind.plannedBlock;
 

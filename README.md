@@ -42,7 +42,8 @@ The product follows a few non-negotiable principles:
 | Area | What it does |
 |---|---|
 | **Home** | Daily command center: planned vs. executed time, 24h ribbon, next activity, day timeline, priorities, day-allocation chart, weekly hobbies, habit consistency, goals and study evidence. |
-| **Calendar & time blocking** | Day, week and month views over routine blocks, obligations, meals and real executions. Overlap detection, overnight intervals and free-time calculation. |
+| **Calendar & time blocking** | Day, week and month views over routine blocks, obligations, meals, real executions and optional Google Calendar events. Overlap detection, overnight intervals and free-time calculation. |
+| **Google Calendar (optional)** | Connect your own Google account to show events from the primary calendar in day, week and month views and create events on a selected day. Uses the free Google Calendar API Standard Tier; no backend, subscription or billing account. |
 | **Weekly routine** | `Mais → Rotina semanal`: write weekday blocks once and they repeat every week, with templates, editing, deletion and an optional example routine from the empty state. |
 | **Checklists** | One-off lists, daily/specific-weekday recurrence and reusable templates; per-occurrence completion and history. The tab refreshes when you return to it. |
 | **Goals** | Progress history, categories, deadlines, parent goals, completion, reopening and archiving. |
@@ -68,7 +69,7 @@ The product follows a few non-negotiable principles:
 | Dates | `intl` with `pt_BR` locale |
 | Backup | `file_picker`, `cross_file`, `share_plus` |
 | Security | `local_auth` for biometrics; local PIN flow |
-| Optional cloud | Firebase Core/Auth and Google Sign-In, initialized opportunistically |
+| Optional cloud | Firebase Core/Auth and Google Sign-In + Google Calendar API REST v3, initialized opportunistically and only connected with explicit opt-in |
 | Platform | Android (primary) with MethodChannel + RemoteViews widgets; Flutter web/PWA; Windows desktop runner included |
 
 No code generation is required: the Drift schema and migrations live in
@@ -143,6 +144,57 @@ flutter test integration_test/app_flow_test.dart
 All commands are run from the repository root. Current releases are published on
 the [GitHub Releases page](https://github.com/guiguix7/Orva/releases).
 
+### Google Calendar (optional, free)
+
+Calendar → Google Agenda icon opens the optional integration. It reads events
+from the user's primary Google Calendar and creates events on the chosen day
+using the REST v3 API with the narrow `calendar.events` scope. No backend,
+subscription, paid SDK or Google Cloud Billing account is required.
+
+- **Cost:** Google Workspace APIs run on the **Standard Tier**, enabled by
+default at no cost for Cloud projects; usage on this tier never produces charges
+on a Google Cloud bill and no credit card is required. Limits are 10,000
+requests/minute per project and 600 requests/minute per user per project; excess
+requests are throttled, not billed. OAuth consent configuration is free. A
+publicly distributed app requesting the sensitive `calendar.events` scope may
+need Google's free verification; while the consent screen is in **Testing** mode,
+only listed test users (up to 100) can connect and their authorizations expire
+after 7 days. The user can reconnect from the app when that happens.
+- **Sources:**
+  [Google Calendar API quotas](https://developers.google.com/workspace/calendar/api/guides/quotas),
+  [Workspace API usage tiers](https://developers.google.com/workspace/guides/quota-usage-tiers),
+  [Calendar API scopes](https://developers.google.com/workspace/calendar/api/auth),
+  [OAuth app audience](https://support.google.com/cloud/answer/15549945).
+- **Default credentials:** the app ships a public Web OAuth client ID from the
+existing Orva Firebase project (`orva-8a92b`). OAuth client IDs are public
+identifiers, not secrets. It can be replaced at runtime in
+`Google Agenda → Configuração avançada` or at build time with
+`--dart-define=GOOGLE_OAUTH_CLIENT_ID=...`.
+- **One-time Google Cloud setup (free):**
+  1. Enable the Google Calendar API in the project:
+     <https://console.cloud.google.com/apis/library/calendar-json.googleapis.com?project=orva-8a92b>.
+  2. In Google Auth Platform → Clients (or APIs & Services → Credentials), open
+     the Web OAuth client
+     (`273385324967-s31rj96m8qjc6rbg9qbt0t2nk900fchs.apps.googleusercontent.com`),
+     and add `http://localhost:8080` and `http://127.0.0.1:8080` (no trailing
+     slash) to the authorized JavaScript origins used by the local web build.
+     Alternatively, create your own Web client and paste its ID in
+     Configuração avançada.
+  3. If Google Auth Platform asks to configure the OAuth consent screen, choose
+     **External**, fill in app name and support email, and under **Audience**
+     add your own Google account as a test user (free; up to 100 test users in
+     Testing mode).
+  4. For Android debug builds, add the signing SHA-1 fingerprint to an Android
+     OAuth client for `com.appguilherme.orva` in the same project.
+- **Session behavior:** the panel pre-initializes Google Sign-In when it opens
+and disables **Conectar** until preparation finishes, so the click opens the
+Google popup inside the user gesture without a blocking wait. The access token
+is kept only in memory; after reloading the web page, restarting the app or when
+the ~1 hour token expires, tap **Conectar Google Agenda** again. Google events
+are fetched only for the visible period, split at local midnight, never copied
+into SQLite and never shown in Android widgets. Disconnecting clears the session
+and revokes cached tokens.
+
 ## Project structure
 
 ```text
@@ -184,6 +236,10 @@ assets/branding/              # vector logo and mark
   requirement, cloud sync or telemetry in the core flows.
 - Journal, notes, health, nutrition and behavioral records are never written to
   logs, widgets or notifications.
+- Google Calendar is opt-in. Only after the user connects does Orva read events
+  for the visible range and send a new event when the user confirms creation.
+  OAuth tokens stay in memory; Google events are not stored in SQLite, backups,
+  logs or widgets. See [`PRIVACY.md`](PRIVACY.md).
 - Android widgets render a **sanitized snapshot**; when the app lock is enabled,
   sensitive content is withheld.
 - **SQLite is not encrypted at rest.** The PIN/biometric lock protects access to

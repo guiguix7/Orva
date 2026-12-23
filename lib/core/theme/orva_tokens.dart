@@ -70,6 +70,7 @@ abstract final class OrvaCategoryPalette {
         OrvaColors.mustard,
       _ when key.contains('obriga') => Color(0xFF8B6B9E),
       _ when key.contains('rotina') => Color(0xFF7A9B76),
+      _ when key.contains('google') => OrvaColors.information,
       '' => OrvaColors.tertiaryText,
       _ => _fallback[key.hashCode.abs() % _fallback.length],
     };
