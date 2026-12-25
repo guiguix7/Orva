@@ -17,6 +17,7 @@ import '../settings/settings_page.dart';
 import '../settings/developer_console_page.dart';
 import '../settings/categories_page.dart';
 import '../comparison/comparison_page.dart';
+import '../journey/journey_page.dart';
 import '../profile/profile_page.dart';
 import '../../core/widgets/orva_widgets.dart';
 
@@ -29,6 +30,8 @@ class MorePage extends StatelessWidget {
     const SizedBox(height: 6),
     Text('Outras áreas do seu espaço pessoal.', style: Theme.of(context).textTheme.bodyMedium),
     const SizedBox(height: 22),
+    _ModuleTile(icon: Icons.local_fire_department_outlined, title: 'Minha jornada', subtitle: 'Chama, XP, níveis, conquistas e desbloqueios cosméticos.', tint: OrvaColors.terracotta, onTap: () => _open(context, const JourneyPage())),
+    const SizedBox(height: 10),
     _ModuleTile(icon: Icons.event_repeat_rounded, title: 'Rotina semanal', subtitle: 'Escreva uma vez: blocos fixos que se repetem toda semana.', tint: OrvaColors.primary, onTap: () => _open(context, const WeeklyRoutinePage())),
     const SizedBox(height: 10),
     _ModuleTile(icon: Icons.calendar_month_outlined, title: 'Calendário e tempo', subtitle: 'Dia, semana e mês com timeline, conflitos e tempo livre.', tint: OrvaColors.information, onTap: () => _open(context, const CalendarPage())),

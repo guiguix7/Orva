@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/domain/calendar_layout.dart';
 import '../../core/domain/comparison_scoring.dart';
+import '../../core/domain/gamification.dart';
 import '../../core/domain/home_dashboard.dart';
 import '../../core/domain/home_overview.dart';
 import '../../core/theme/orva_theme.dart';
@@ -167,6 +168,103 @@ class HomeGreeting extends StatelessWidget {
   }
 }
 
+class ChamaStatusChip extends StatelessWidget {
+  const ChamaStatusChip({super.key, required this.state, required this.onTap});
+
+  final GamificationState state;
+  final VoidCallback onTap;
+
+  String _shortDate(String? key) {
+    if (key == null || key.length < 10) return '';
+    return '${key.substring(8, 10)}/${key.substring(5, 7)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final days = state.currentStreak;
+    final paused = state.todayState == 'paused';
+    final String title;
+    final String subtitle;
+    if (paused) {
+      title = 'Chama pausada · ${days == 1 ? '1 dia' : '$days dias'}';
+      subtitle = 'Até ${_shortDate(state.pausedUntil)}. Aproveite o descanso.';
+    } else if (days > 0) {
+      title = 'Chama · ${days == 1 ? '1 dia' : '$days dias'}';
+      subtitle = switch (state.todayState) {
+        'active' => 'Chama acesa hoje.',
+        'rest' => 'Hoje é dia de descanso.',
+        _ when state.pendingRecoveryDates.isNotEmpty =>
+          'Você tem ${state.pendingRecoveryDates.length == 1 ? '1 dia' : '${state.pendingRecoveryDates.length} dias'} para recuperar.',
+        _ => 'Um passo hoje mantém sua chama.',
+      };
+    } else {
+      title = 'Chama';
+      subtitle = state.todayState == 'rest'
+          ? 'Hoje é dia de descanso.'
+          : 'Sua chama começa com um passo real.';
+    }
+    final flameColor = paused
+        ? OrvaColors.information
+        : days > 0
+        ? OrvaColors.terracotta
+        : OrvaColors.tertiaryText;
+    return Semantics(
+      button: true,
+      label: 'Abrir Minha jornada. $title. $subtitle Nível ${state.level}.',
+      child: OrvaSurface(
+        onTap: onTap,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            Icon(
+              paused
+                  ? Icons.pause_circle_outline_rounded
+                  : Icons.local_fire_department_rounded,
+              color: flameColor,
+              size: 24,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                color: Theme.of(
+                  context,
+                ).colorScheme.primary.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'Nível ${state.level}',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(width: 2),
+            const Icon(Icons.chevron_right_rounded, color: OrvaColors.tertiaryText),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Hero
 // ---------------------------------------------------------------------------
@@ -179,6 +277,7 @@ class HomeHero extends StatelessWidget {
     required this.onPlanDay,
     required this.onAddTask,
     required this.onOpenCalendar,
+    this.heroStyle = Gamification.freeHeroStyle,
   });
 
   final HomeOverview overview;
@@ -186,13 +285,41 @@ class HomeHero extends StatelessWidget {
   final VoidCallback onPlanDay;
   final VoidCallback onAddTask;
   final VoidCallback onOpenCalendar;
+  final String heroStyle;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final background = isDark ? const Color(0xFF1E302C) : OrvaColors.primary900;
-    final muted = const Color(0xFFAFC7C2);
-    final faint = const Color(0xFF87A29D);
+    final Color background;
+    final Gradient? heroGradient;
+    if (heroStyle == 'entardecer') {
+      background = const Color(0xFF3A241E);
+      heroGradient = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF3A241E), Color(0xFF5A3529)],
+      );
+    } else if (heroStyle == 'ceu_noturno') {
+      background = const Color(0xFF162438);
+      heroGradient = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF101B2C), Color(0xFF243A59)],
+      );
+    } else {
+      background = isDark ? const Color(0xFF1E302C) : OrvaColors.primary900;
+      heroGradient = null;
+    }
+    final muted = heroStyle == 'entardecer'
+        ? const Color(0xFFE0C7B8)
+        : heroStyle == 'ceu_noturno'
+        ? const Color(0xFFC3D2E4)
+        : const Color(0xFFAFC7C2);
+    final faint = heroStyle == 'entardecer'
+        ? const Color(0xFFC0A393)
+        : heroStyle == 'ceu_noturno'
+        ? const Color(0xFF9FB3CA)
+        : const Color(0xFF87A29D);
     final openDay = !overview.hasEntries && checklist.total == 0;
     final legend = <String>[];
     for (final item in overview.items) {
@@ -205,7 +332,8 @@ class HomeHero extends StatelessWidget {
 
     return Container(
       decoration: BoxDecoration(
-        color: background,
+        color: heroGradient == null ? background : null,
+        gradient: heroGradient,
         borderRadius: BorderRadius.circular(OrvaRadius.lg),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
         boxShadow: [

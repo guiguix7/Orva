@@ -493,7 +493,7 @@ void main() {
     );
 
     test(
-      'backup v6 round-trips comparison data and v5 backups upgrade',
+      'backup v7 round-trips comparison data and v5 backups upgrade',
       () async {
         await repository.ensureComparisonSeeded();
         await repository.setComparisonCheckin(
@@ -502,7 +502,7 @@ void main() {
           recorded: true,
         );
         final backup = await repository.exportBackup();
-        expect(backup['version'], 6);
+        expect(backup['version'], 7);
 
         final restored = AppDatabase.forTesting(NativeDatabase.memory());
         final restoredRepository = OrvaRepository(restored);
@@ -521,7 +521,11 @@ void main() {
               Map<String, dynamic>.from(decoded['data'] as Map<String, dynamic>)
                 ..remove('comparison_profiles')
                 ..remove('comparison_traits')
-                ..remove('comparison_checkins');
+                ..remove('comparison_checkins')
+                ..remove('xp_ledger')
+                ..remove('gamification_days')
+                ..remove('gamification_shield_events')
+                ..remove('gamification_unlocks');
           final legacy = <String, dynamic>{
             'format': 'orva_backup',
             'version': 5,

@@ -6,6 +6,7 @@ import 'core/domain/orva_calculations.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/database/gamification_repository.dart';
 import 'core/database/orva_repository.dart';
 import 'core/logging/orva_diagnostics.dart';
 import 'core/platform/widget_bridge.dart';
@@ -65,6 +66,7 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
   Future<void> _bootstrapWidgets() async {
     try {
       await ref.read(databaseReadyProvider.future);
+      await ref.read(repositoryProvider).reconcileGamification();
       await _widgetSync.refresh();
       final route = await OrvaWidgetBridge.consumeInitialRoute();
       if (route != null && mounted) _handleWidgetRoute(route);
@@ -82,6 +84,20 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
   void _handleWidgetRoute(String route) {
     _pendingWidgetRoute = route;
     _schedulePendingRoute();
+  }
+
+  Future<void> _reconcileProgression() async {
+    try {
+      await ref.read(repositoryProvider).reconcileGamification();
+    } catch (error, stackTrace) {
+      OrvaDiagnostics.instance.recordException(
+        error,
+        stackTrace,
+        category: 'progression',
+        module: 'gamification',
+        severity: DiagnosticSeverity.warning,
+      );
+    }
   }
 
   bool get _routesAllowed {
@@ -133,6 +149,7 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       setState(() => _now = DateTime.now());
+      unawaited(_reconcileProgression());
       unawaited(_widgetSync.refresh());
       _schedulePendingRoute();
     }

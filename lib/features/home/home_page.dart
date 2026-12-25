@@ -8,11 +8,13 @@ import 'package:intl/intl.dart';
 import '../../core/database/calendar_repository.dart';
 import '../../core/database/comparison_repository.dart';
 import '../../core/database/executions_repository.dart';
+import '../../core/database/gamification_repository.dart';
 import '../../core/database/habits_repository.dart';
 import '../../core/database/orva_repository.dart';
 import '../../core/database/study_repository.dart';
 import '../../core/domain/calendar_layout.dart';
 import '../../core/domain/comparison_scoring.dart';
+import '../../core/domain/gamification.dart';
 import '../../core/domain/home_dashboard.dart';
 import '../../core/domain/home_overview.dart';
 import '../../core/domain/orva_calculations.dart';
@@ -27,6 +29,7 @@ import '../executions/executions_page.dart';
 import '../goals/goals_page.dart';
 import '../habits/habits_page.dart';
 import '../hobbies/hobbies_page.dart';
+import '../journey/journey_page.dart';
 import '../obligations/obligations_page.dart';
 import '../quotes/quotes_data.dart';
 import '../routine/routine_editor.dart';
@@ -74,6 +77,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   );
   WeeklyActivity? _weekly;
   ComparisonDigest? _comparison;
+  GamificationState? _gamification;
   Set<String> _hiddenSections = const {};
   List<HomeQuickAction> _quickActions = defaultHomeQuickActions;
   String? _error;
@@ -186,6 +190,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         repo.hobbyMinutesByDay(from: habitWindowStart, to: day),
         repo.getComparisonDigest(today: day),
         repo.getSetting('home_quick_actions'),
+        repo.loadGamificationState(today: now),
       ]);
       final entries = (values[1] as List<CalendarEntry>).toList();
       final items = values[2] as List<Map<String, Object?>>;
@@ -227,6 +232,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         _weekly = weekly;
         _comparison = values[10] as ComparisonDigest;
         _quickActions = parseHomeQuickActions(values[11]);
+        _gamification = values[12] as GamificationState;
         _loading = false;
         _error = null;
       });
@@ -669,6 +675,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                           ).format(_now),
                           isWeekend: _now.weekday >= 6,
                         ),
+                        if (_gamification != null) ...[
+                          const SizedBox(height: OrvaSpace.sm),
+                          ChamaStatusChip(
+                            state: _gamification!,
+                            onTap: () => _openPage(const JourneyPage()),
+                          ),
+                        ],
                         const SizedBox(height: OrvaSpace.lg),
                         if (wide)
                           Row(
@@ -730,6 +743,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         onPlanDay: _planDay,
         onAddTask: _addTask,
         onOpenCalendar: _openCalendar,
+        heroStyle: _gamification?.heroStyleId ?? Gamification.freeHeroStyle,
       ),
       const SizedBox(height: 12),
       HomeQuickActionBar(

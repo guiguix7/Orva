@@ -8,7 +8,9 @@ void main() {
   tearDown(OrvaColors.resetAccent);
 
   test('accent palette applies and falls back to the default', () {
-    expect(OrvaAccentPalette.values.length, 5);
+    expect(OrvaAccentPalette.values.length, 9);
+    expect(OrvaAccentPalette.byId('aurora').label, 'Aurora');
+    expect(OrvaAccentPalette.byId('pessego').label, 'Pêssego');
     OrvaColors.applyAccent('oceano');
     expect(OrvaColors.accent.id, 'oceano');
     expect(OrvaColors.primary, OrvaAccentPalette.byId('oceano').primary);

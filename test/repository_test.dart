@@ -285,6 +285,7 @@ void main() {
       'obligation_rules','obligation_exceptions','obligation_occurrences',
       'executions','habits','habit_logs','countdowns',
       'comparison_profiles','comparison_traits','comparison_checkins',
+      'xp_ledger','gamification_days','gamification_shield_events','gamification_unlocks',
     ];
     for (final table in newTables) {
       data.remove(table);

@@ -20,7 +20,7 @@ final class AppDatabase extends GeneratedDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   Iterable<TableInfo<Table, Object>> get allTables => const <TableInfo<Table, Object>>[];
@@ -71,6 +71,11 @@ final class AppDatabase extends GeneratedDatabase {
               for (final statement in schema) {
                 await customStatement(statement);
               }
+            }
+          }
+          if (from < 7) {
+            for (final statement in _gamificationSchema) {
+              await customStatement(statement);
             }
           }
         },
@@ -238,6 +243,7 @@ final class AppDatabase extends GeneratedDatabase {
     ..._habitSchema,
     ..._countdownSchema,
     ..._comparisonSchema,
+    ..._gamificationSchema,
   ];
 
   /// Datado histórico de peso. Cada registro é um ponto no tempo; medições
@@ -607,5 +613,48 @@ final class AppDatabase extends GeneratedDatabase {
       UNIQUE(trait_id, checkin_date)
     )''',
     'CREATE INDEX comparison_checkins_date_idx ON comparison_checkins(checkin_date, trait_id)',
+  ];
+
+  /// Chama, XP ledger and cosmetic unlocks (v7). The ledger is append-only:
+  /// awards and reversals carry unique idempotency keys and no note/title text.
+  static const List<String> _gamificationSchema = [
+    '''CREATE TABLE xp_ledger (
+      id TEXT PRIMARY KEY NOT NULL,
+      source_type TEXT NOT NULL,
+      source_id TEXT NOT NULL,
+      source_date TEXT NOT NULL,
+      points INTEGER NOT NULL,
+      entry_kind TEXT NOT NULL,
+      reverses_entry_id TEXT,
+      reason_code TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      CHECK(points != 0),
+      CHECK(entry_kind IN ('award','reversal'))
+    )''',
+    "CREATE UNIQUE INDEX xp_ledger_award_key ON xp_ledger(source_type, source_id) WHERE entry_kind = 'award'",
+    "CREATE UNIQUE INDEX xp_ledger_reversal_key ON xp_ledger(reverses_entry_id) WHERE entry_kind = 'reversal'",
+    'CREATE INDEX xp_ledger_date_idx ON xp_ledger(source_date, source_type)',
+    '''CREATE TABLE gamification_days (
+      local_date TEXT PRIMARY KEY NOT NULL,
+      state TEXT NOT NULL,
+      acknowledged INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      CHECK(state IN ('active','rest','shielded','paused','missed')),
+      CHECK(acknowledged IN (0,1))
+    )''',
+    '''CREATE TABLE gamification_shield_events (
+      event_date TEXT PRIMARY KEY NOT NULL,
+      position INTEGER NOT NULL,
+      granted INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      CHECK(position > 0),
+      CHECK(granted IN (0,1))
+    )''',
+    '''CREATE TABLE gamification_unlocks (
+      unlock_key TEXT PRIMARY KEY NOT NULL,
+      unlocked_at TEXT NOT NULL,
+      source_type TEXT NOT NULL,
+      source_id TEXT NOT NULL
+    )''',
   ];
 }

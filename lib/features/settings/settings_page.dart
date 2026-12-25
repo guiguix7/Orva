@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/database/gamification_repository.dart';
 import '../../core/database/orva_repository.dart';
+import '../../core/domain/gamification.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
 import '../security/security_settings_page.dart';
@@ -24,6 +26,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   String _accent = OrvaAccentPalette.defaultId;
   bool _busy = false;
   bool _quotesEnabled = true;
+  Set<String> _unlockedKeys = const {};
 
   @override
   void initState() {
@@ -46,12 +49,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         repo.getSetting('quotes_enabled'),
         repo.getSetting('accent_palette'),
       ]);
+      final gamification = await repo.loadGamificationState();
       if (!mounted) return;
       setState(() {
         _name.text = values[0] ?? '';
         _theme = values[1] ?? 'light';
         _quotesEnabled = values[2] != '0';
         _accent = OrvaAccentPalette.byId(values[3]).id;
+        _unlockedKeys = gamification.unlockedKeys;
         _loading = false;
       });
     } catch (error) {
@@ -69,7 +74,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       await repo.setSetting('user_name', _name.text.trim());
       await repo.setSetting('theme', _theme);
       await repo.setSetting('quotes_enabled', _quotesEnabled ? '1' : '0');
-      await repo.setSetting('accent_palette', _accent);
+      final lockedPalette = Gamification.paletteItemForId(_accent);
+      if (lockedPalette != null && !_unlockedKeys.contains(lockedPalette.key)) {
+        if (mounted) {
+          showOrvaMessage(
+            context,
+            'A paleta ${lockedPalette.label.replaceFirst('Paleta ', '')} ainda não foi desbloqueada.',
+          );
+        }
+        return;
+      }
+      await repo.setGamificationAccentPalette(_accent);
       ref.invalidate(themeNameProvider);
       ref.invalidate(userNameProvider);
       ref.invalidate(quotesEnabledProvider);
@@ -194,7 +209,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Aplicada a botões, calendário, gráficos e superfícies do app.',
+                  'Aplicada a botões, calendário, gráficos e superfícies do app. Paletas bloqueadas mostram o critério em Minha jornada.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 10),
@@ -203,15 +218,44 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   runSpacing: 8,
                   children: [
                     for (final palette in OrvaAccentPalette.values)
-                      ChoiceChip(
-                        label: Text(palette.label),
-                        avatar: CircleAvatar(
-                          backgroundColor: palette.primary,
-                          radius: 8,
-                        ),
-                        selected: _accent == palette.id,
-                        onSelected: (_) =>
-                            setState(() => _accent = palette.id),
+                      Builder(
+                        builder: (context) {
+                          final item = Gamification.paletteItemForId(palette.id);
+                          final locked =
+                              item != null && !_unlockedKeys.contains(item.key);
+                          return Tooltip(
+                            message: locked
+                                ? 'Disponível em ${Gamification.requirementLabel(item)}'
+                                : palette.label,
+                            child: ChoiceChip(
+                              label: Text(
+                                locked
+                                    ? '${palette.label} · ${Gamification.requirementLabel(item)}'
+                                    : palette.label,
+                              ),
+                              avatar: locked
+                                  ? const Icon(
+                                      Icons.lock_outline_rounded,
+                                      size: 16,
+                                    )
+                                  : CircleAvatar(
+                                      backgroundColor: palette.primary,
+                                      radius: 8,
+                                    ),
+                              selected: _accent == palette.id,
+                              onSelected: (_) {
+                                if (locked) {
+                                  showOrvaMessage(
+                                    context,
+                                    '${palette.label} fica disponível em ${Gamification.requirementLabel(item)}.',
+                                  );
+                                  return;
+                                }
+                                setState(() => _accent = palette.id);
+                              },
+                            ),
+                          );
+                        },
                       ),
                   ],
                 ),
@@ -458,7 +502,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 const SizedBox(height: 26),
                 Text(
-                  'Orva · versão 3.2.0+7',
+                  'Orva · versão 3.3.0+8',
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),
