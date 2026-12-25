@@ -31,6 +31,7 @@ class OrvaApp extends ConsumerStatefulWidget {
 
 class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  final GlobalKey<_MainShellState> _shellKey = GlobalKey<_MainShellState>();
   Timer? _clock;
   Timer? _widgetRefresh;
   StreamSubscription<String>? _widgetRoutes;
@@ -100,7 +101,7 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
     });
   }
 
-  void _openPendingRoute() {
+  Future<void> _openPendingRoute() async {
     if (!mounted || _pendingWidgetRoute == null) return;
     if (!_routesAllowed) return;
     final navigator = _navigatorKey.currentState;
@@ -108,6 +109,9 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
     final route = _pendingWidgetRoute!;
     _pendingWidgetRoute = null;
     final page = switch (route) {
+      'new_block' => const CalendarPage(openNewBlockOnStart: true),
+      'new_task' => const ChecklistsPage(openAddTodayOnStart: true),
+      'google' => const CalendarPage(openGoogleSheetOnStart: true),
       'tasks' => const ChecklistsPage(),
       'goals' => const GoalsPage(),
       'comparison' => const ComparisonPage(),
@@ -119,7 +123,10 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
       _ => null,
     };
     if (page == null) return;
-    navigator.push(MaterialPageRoute<void>(builder: (_) => page));
+    await navigator.push(MaterialPageRoute<void>(builder: (_) => page));
+    // Returning from a widget/shortcut destination reloads Home and the main
+    // tabs so edits made there are not stale.
+    if (mounted) _shellKey.currentState?.refreshData();
   }
 
   @override
@@ -149,6 +156,10 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final ready = ref.watch(databaseReadyProvider);
+    final accentId =
+        ref.watch(accentPaletteProvider).asData?.value ??
+        OrvaAccentPalette.defaultId;
+    OrvaColors.applyAccent(accentId);
     final themeName = ref.watch(themeNameProvider).asData?.value ?? 'light';
     final themeMode = switch (themeName) {
       'dark' => ThemeMode.dark,
@@ -168,7 +179,7 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
       themeMode: themeMode,
       home: ready.when(
         data: (_) => _unlockedThisSession
-            ? const MainShell()
+            ? MainShell(key: _shellKey)
             : ref
                   .watch(lockEnabledProvider)
                   .when(
@@ -179,9 +190,9 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
                               _schedulePendingRoute();
                             },
                           )
-                        : const MainShell(),
+                        : MainShell(key: _shellKey),
                     loading: () => const _LoadingScreen(),
-                    error: (error, stack) => const MainShell(), // Falha ao ler a preferência de bloqueio não deve trancar o usuário fora do app.
+                    error: (error, stack) => MainShell(key: _shellKey), // Falha ao ler a preferência de bloqueio não deve trancar o usuário fora do app.
                   ),
         loading: () => const _LoadingScreen(),
         error: (error, stack) => _StartupError(error: error),
@@ -261,6 +272,9 @@ class MainShell extends ConsumerStatefulWidget {
 class _MainShellState extends ConsumerState<MainShell> {
   int _selectedIndex = 0;
   int _navigationRevision = 0;
+
+  /// Lets pushed destinations (widgets, shortcuts) ask the tabs to reload.
+  void refreshData() => setState(() => _navigationRevision++);
 
   void _goTo(int index) => setState(() {
     _selectedIndex = index;

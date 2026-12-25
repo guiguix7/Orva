@@ -21,6 +21,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   final _name = TextEditingController();
   bool _loading = true;
   String _theme = 'light';
+  String _accent = OrvaAccentPalette.defaultId;
   bool _busy = false;
   bool _quotesEnabled = true;
 
@@ -43,12 +44,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         repo.getSetting('user_name'),
         repo.getSetting('theme'),
         repo.getSetting('quotes_enabled'),
+        repo.getSetting('accent_palette'),
       ]);
       if (!mounted) return;
       setState(() {
         _name.text = values[0] ?? '';
         _theme = values[1] ?? 'light';
         _quotesEnabled = values[2] != '0';
+        _accent = OrvaAccentPalette.byId(values[3]).id;
         _loading = false;
       });
     } catch (error) {
@@ -66,9 +69,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       await repo.setSetting('user_name', _name.text.trim());
       await repo.setSetting('theme', _theme);
       await repo.setSetting('quotes_enabled', _quotesEnabled ? '1' : '0');
+      await repo.setSetting('accent_palette', _accent);
       ref.invalidate(themeNameProvider);
       ref.invalidate(userNameProvider);
       ref.invalidate(quotesEnabledProvider);
+      ref.invalidate(accentPaletteProvider);
       if (mounted)
         showOrvaMessage(context, 'Preferências salvas neste dispositivo.');
     } catch (error) {
@@ -182,6 +187,39 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   'Aparência',
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
+                const SizedBox(height: 12),
+                Text(
+                  'Cor de destaque',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Aplicada a botões, calendário, gráficos e superfícies do app.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final palette in OrvaAccentPalette.values)
+                      ChoiceChip(
+                        label: Text(palette.label),
+                        avatar: CircleAvatar(
+                          backgroundColor: palette.primary,
+                          radius: 8,
+                        ),
+                        selected: _accent == palette.id,
+                        onSelected: (_) =>
+                            setState(() => _accent = palette.id),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Tema',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
                 const SizedBox(height: 10),
                 OrvaSurface(
                   padding: const EdgeInsets.symmetric(
@@ -283,15 +321,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       builder: (_) => const SecuritySettingsPage(),
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.lock_outline_rounded,
                         color: OrvaColors.primary,
                       ),
-                      SizedBox(width: 12),
-                      Expanded(child: Text('Bloqueio do app')),
-                      Icon(
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text('Bloqueio do app')),
+                      const Icon(
                         Icons.chevron_right_rounded,
                         color: OrvaColors.tertiaryText,
                       ),
@@ -321,7 +359,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               color: OrvaColors.primary.withValues(alpha: 0.09),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.file_upload_outlined,
                               color: OrvaColors.primary,
                             ),
@@ -420,7 +458,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 const SizedBox(height: 26),
                 Text(
-                  'Orva · versão 3.0.0+5',
+                  'Orva · versão 3.1.0+6',
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),

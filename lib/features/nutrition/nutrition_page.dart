@@ -625,7 +625,7 @@ class _NutritionPageState extends ConsumerState<NutritionPage> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: OrvaSurface(padding: EdgeInsets.zero, child: ExpansionTile(
-        leading: const Icon(Icons.event_note_outlined, color: OrvaColors.primary),
+        leading: Icon(Icons.event_note_outlined, color: OrvaColors.primary),
         title: Text('${plan['title']}', style: Theme.of(context).textTheme.titleSmall),
         subtitle: Text('${_mealTypes[plan['meal_type']] ?? 'Personalizada'} · ${plan['planned_minute'] == null ? 'sem horário' : formatClock(intValue(plan['planned_minute']))} · $recurrence'),
         childrenPadding: const EdgeInsets.fromLTRB(16,0,16,14),

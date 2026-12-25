@@ -199,7 +199,7 @@ void showOrvaMessage(BuildContext context, String message) {
       backgroundColor: OrvaColors.primary900,
       content: Row(
         children: [
-          const Icon(Icons.check_circle_outline_rounded, color: OrvaColors.primary300, size: 20),
+          Icon(Icons.check_circle_outline_rounded, color: OrvaColors.primary300, size: 20),
           const SizedBox(width: 10),
           Expanded(child: Text(message, style: const TextStyle(color: Colors.white))),
         ],

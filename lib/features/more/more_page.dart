@@ -63,7 +63,7 @@ class MorePage extends StatelessWidget {
       _ModuleTile(icon: Icons.terminal_rounded, title: 'Console de desenvolvimento', subtitle: 'Diagnósticos sanitizados desta sessão.', tint: OrvaColors.information, onTap: () => _open(context, const DeveloperConsolePage())),
     ],
     const SizedBox(height: 20),
-    const OrvaSurface(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.lock_outline_rounded, color: OrvaColors.primary), SizedBox(width: 10), Expanded(child: Text('Privado por padrão. As funções essenciais não dependem de uma conta nem de conexão com a internet.'))])),
+    OrvaSurface(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.lock_outline_rounded, color: OrvaColors.primary), const SizedBox(width: 10), const Expanded(child: Text('Privado por padrão. As funções essenciais não dependem de uma conta nem de conexão com a internet.'))])),
     const SizedBox(height: 18),
     Text('O calendário dia/semana/mês já está disponível. Gráficos históricos avançados e missões recorrentes continuam em desenvolvimento.', style: Theme.of(context).textTheme.bodySmall),
   ]));

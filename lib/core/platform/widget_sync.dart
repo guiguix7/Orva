@@ -25,10 +25,28 @@ class WidgetSyncService {
 
   final WidgetRef _ref;
   bool _running = false;
+  bool _refreshQueued = false;
 
   Future<void> refresh() async {
-    if (!OrvaWidgetBridge.isSupported || _running) return;
+    if (!OrvaWidgetBridge.isSupported) return;
+    if (_running) {
+      // A change that arrives during a refresh must not be dropped: publish
+      // one more snapshot as soon as the current one finishes.
+      _refreshQueued = true;
+      return;
+    }
     _running = true;
+    try {
+      do {
+        _refreshQueued = false;
+        await _refreshOnce();
+      } while (_refreshQueued);
+    } finally {
+      _running = false;
+    }
+  }
+
+  Future<void> _refreshOnce() async {
     try {
       final repo = _ref.read(repositoryProvider);
       final now = DateTime.now();
@@ -164,8 +182,6 @@ class WidgetSyncService {
         module: 'home-widgets',
         severity: DiagnosticSeverity.warning,
       );
-    } finally {
-      _running = false;
     }
   }
 }

@@ -499,6 +499,10 @@ void main() {
         find.textContaining('Google Calendar API não está ativada'),
         findsOneWidget,
       );
+      final callsBeforeRetry = fake.listCalls;
+      await tester.tap(find.byTooltip('Tentar novamente'));
+      await tester.pumpAndSettle();
+      expect(fake.listCalls, greaterThan(callsBeforeRetry));
       await tester.pumpWidget(const SizedBox.shrink());
     });
   });

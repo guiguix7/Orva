@@ -424,10 +424,16 @@ class GoogleCalendarService implements GoogleCalendarGateway {
           (description.contains('accessnotconfigured') ||
               description.contains('service_disabled') ||
               description.contains('has not been used') ||
-              description.contains('permission denied on the service') ||
-              description.contains('calendar-json.googleapis.com'))) {
+              description.contains('is disabled') ||
+              description.contains('permission denied on the service'))) {
         throw const GoogleCalendarException(
-          'A Google Calendar API não está ativada no projeto do Google Cloud. Ative a API gratuitamente e tente novamente.',
+          'A Google Calendar API não está ativada no projeto do Google Cloud. Ative a API gratuitamente (sem faturamento) em console.cloud.google.com/apis/library/calendar-json.googleapis.com e toque em Tentar novamente.',
+          setupRequired: true,
+        );
+      }
+      if (error.status == 403 && description.contains('scope')) {
+        throw const GoogleCalendarException(
+          'A conta Google não concedeu permissão para ver e criar eventos. Conecte novamente e aceite a permissão do Google Agenda.',
           setupRequired: true,
         );
       }

@@ -124,7 +124,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
           for (final row in history.take(12))
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.trending_up, color: OrvaColors.primary),
+              leading: Icon(Icons.trending_up, color: OrvaColors.primary),
               title: Text('${doubleValue(row['progress_value']).round()}%'),
               subtitle: Text('${row['note']}'),
               trailing: Text(DateFormat('dd/MM/yy · HH:mm').format(DateTime.parse(row['recorded_at'] as String)), style: Theme.of(context).textTheme.bodySmall),
@@ -153,7 +153,7 @@ class _GoalCard extends StatelessWidget {
     final status = goal['status'] as String;
     return OrvaSurface(onTap: onTap, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: 40, height: 40, decoration: BoxDecoration(color: OrvaColors.primary.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.flag_outlined, color: OrvaColors.primary)),
+        Container(width: 40, height: 40, decoration: BoxDecoration(color: OrvaColors.primary.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(12)), child: Icon(Icons.flag_outlined, color: OrvaColors.primary)),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${goal['title']}', style: Theme.of(context).textTheme.titleMedium),

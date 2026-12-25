@@ -1,7 +1,7 @@
 name: orva
 description: Aplicativo pessoal de organização, rotina e evolução.
 publish_to: 'none'
-version: 3.0.0+5
+version: 3.1.0+6
 
 environment:
   sdk: ^3.13.5

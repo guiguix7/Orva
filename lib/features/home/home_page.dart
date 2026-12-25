@@ -75,6 +75,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   WeeklyActivity? _weekly;
   ComparisonDigest? _comparison;
   Set<String> _hiddenSections = const {};
+  List<HomeQuickAction> _quickActions = defaultHomeQuickActions;
   String? _error;
 
   static const _sectionLabels = <String, String>{
@@ -184,6 +185,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         repo.studyMinutesByDay(from: habitWindowStart, to: day),
         repo.hobbyMinutesByDay(from: habitWindowStart, to: day),
         repo.getComparisonDigest(today: day),
+        repo.getSetting('home_quick_actions'),
       ]);
       final entries = (values[1] as List<CalendarEntry>).toList();
       final items = values[2] as List<Map<String, Object?>>;
@@ -224,6 +226,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         _hiddenSections = _parseHiddenSections(values[6]);
         _weekly = weekly;
         _comparison = values[10] as ComparisonDigest;
+        _quickActions = parseHomeQuickActions(values[11]);
         _loading = false;
         _error = null;
       });
@@ -291,50 +294,154 @@ class _HomePageState extends ConsumerState<HomePage> {
       showDragHandle: true,
       isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(
-              OrvaSpace.lg,
-              0,
-              OrvaSpace.lg,
-              OrvaSpace.lg,
-            ),
-            children: [
-              Text(
-                'Personalizar início',
-                style: Theme.of(context).textTheme.titleLarge,
+        builder: (context, setSheetState) {
+          final quickActions = _quickActions;
+          final hiddenActions = HomeQuickAction.values
+              .where((action) => !quickActions.contains(action))
+              .toList();
+
+          Future<void> saveQuickActions(List<HomeQuickAction> next) async {
+            if (next.isEmpty) return;
+            setState(() => _quickActions = List.unmodifiable(next));
+            setSheetState(() {});
+            await repo.setSetting(
+              'home_quick_actions',
+              jsonEncode([for (final action in next) action.name]),
+            );
+          }
+
+          void move(HomeQuickAction action, int delta) {
+            final index = quickActions.indexOf(action);
+            final target = index + delta;
+            if (index < 0 || target < 0 || target >= quickActions.length) {
+              return;
+            }
+            final next = [...quickActions];
+            next.removeAt(index);
+            next.insert(target, action);
+            unawaited(saveQuickActions(next));
+          }
+
+          return SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(
+                OrvaSpace.lg,
+                0,
+                OrvaSpace.lg,
+                OrvaSpace.lg,
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Escolha quais resumos aparecem. O seu dia continua sempre visível.',
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: OrvaColors.tertiaryText),
-              ),
-              const SizedBox(height: OrvaSpace.sm),
-              for (final entry in _sectionLabels.entries)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(entry.value),
-                  value: _sectionVisible(entry.key),
-                  onChanged: (visible) async {
-                    final next = {..._hiddenSections};
-                    if (visible) {
-                      next.remove(entry.key);
-                    } else {
-                      next.add(entry.key);
-                    }
-                    setState(() => _hiddenSections = next);
-                    setSheetState(() {});
-                    await repo.setSetting(
-                      'home_hidden_sections',
-                      jsonEncode(next.toList()..sort()),
-                    );
-                  },
+              children: [
+                Text(
+                  'Personalizar início',
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-            ],
-          ),
-        ),
+                const SizedBox(height: 4),
+                Text(
+                  'Escolha quais resumos aparecem. O seu dia continua sempre visível.',
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: OrvaColors.tertiaryText),
+                ),
+                const SizedBox(height: OrvaSpace.sm),
+                for (final entry in _sectionLabels.entries)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(entry.value),
+                    value: _sectionVisible(entry.key),
+                    onChanged: (visible) async {
+                      final next = {..._hiddenSections};
+                      if (visible) {
+                        next.remove(entry.key);
+                      } else {
+                        next.add(entry.key);
+                      }
+                      setState(() => _hiddenSections = next);
+                      setSheetState(() {});
+                      await repo.setSetting(
+                        'home_hidden_sections',
+                        jsonEncode(next.toList()..sort()),
+                      );
+                    },
+                  ),
+                const Divider(height: 26),
+                Text(
+                  'Atalhos rápidos',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Escolha o que aparece na barra de ações e em qual ordem.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 6),
+                for (final action in quickActions)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(
+                      homeQuickActionIcon(action),
+                      size: 20,
+                      color: OrvaColors.primary,
+                    ),
+                    title: Text(homeQuickActionLabel(action)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Mover para cima',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: quickActions.first == action
+                              ? null
+                              : () => move(action, -1),
+                          icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                        ),
+                        IconButton(
+                          tooltip: 'Mover para baixo',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: quickActions.last == action
+                              ? null
+                              : () => move(action, 1),
+                          icon: const Icon(
+                            Icons.arrow_downward_rounded,
+                            size: 18,
+                          ),
+                        ),
+                        Switch(
+                          value: true,
+                          onChanged: quickActions.length <= 1
+                              ? null
+                              : (_) => unawaited(
+                                  saveQuickActions(
+                                    quickActions
+                                        .where((item) => item != action)
+                                        .toList(),
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                for (final action in hiddenActions)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(
+                      homeQuickActionIcon(action),
+                      size: 20,
+                      color: OrvaColors.tertiaryText,
+                    ),
+                    title: Text(homeQuickActionLabel(action)),
+                    trailing: Switch(
+                      value: false,
+                      onChanged: (_) => unawaited(
+                        saveQuickActions([...quickActions, action]),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -396,6 +503,10 @@ class _HomePageState extends ConsumerState<HomePage> {
         await _logHabit();
       case HomeQuickAction.calendar:
         await _openCalendar();
+      case HomeQuickAction.google:
+        await _openPage(
+          CalendarPage(initialDate: _now, openGoogleSheetOnStart: true),
+        );
     }
   }
 
@@ -621,7 +732,10 @@ class _HomePageState extends ConsumerState<HomePage> {
         onOpenCalendar: _openCalendar,
       ),
       const SizedBox(height: 12),
-      HomeQuickActionBar(onAction: _handleQuickAction),
+      HomeQuickActionBar(
+        actions: _quickActions,
+        onAction: _handleQuickAction,
+      ),
       const SizedBox(height: OrvaSpace.lg),
       DayAllocationCard(
         categories: _plannedCategories(overview),

@@ -9,11 +9,18 @@ import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
 
 class ChecklistsPage extends ConsumerStatefulWidget {
-  const ChecklistsPage({super.key, this.refreshSignal = 0});
+  const ChecklistsPage({
+    super.key,
+    this.refreshSignal = 0,
+    this.openAddTodayOnStart = false,
+  });
 
   /// Changes when the shell navigates between main tabs, so returning to this
   /// tab reloads records written by other screens (Home, widgets, etc.).
   final int refreshSignal;
+
+  /// Opens the "add today's task" dialog once, used by the launcher shortcut.
+  final bool openAddTodayOnStart;
 
   @override
   ConsumerState<ChecklistsPage> createState() => _ChecklistsPageState();
@@ -26,7 +33,19 @@ class _ChecklistsPageState extends ConsumerState<ChecklistsPage> {
   String _filter = 'active';
 
   @override
-  void initState() { super.initState(); _load(); }
+  void initState() {
+    super.initState();
+    _load();
+    if (widget.openAddTodayOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _addTodayTask());
+    }
+  }
+
+  Future<void> _addTodayTask() async {
+    if (!mounted) return;
+    await showAddTodayTaskDialog(context, ref);
+    if (mounted) await _load(showLoading: false);
+  }
 
   @override
   void didUpdateWidget(covariant ChecklistsPage oldWidget) {
@@ -393,7 +412,7 @@ Future<void> showChecklistDetails(BuildContext context, WidgetRef ref, Map<Strin
                             final date = DateTime.parse(occurrence['reference_date'] as String);
                             return ListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.event_available_outlined, color: OrvaColors.primary),
+                              leading: Icon(Icons.event_available_outlined, color: OrvaColors.primary),
                               title: Text(DateFormat('EEEE, d MMMM yyyy', 'pt_BR').format(date)),
                               subtitle: Text(total == 0 ? 'Ocorrência sem itens' : '$completed de $total itens concluídos'),
                               trailing: Row(mainAxisSize: MainAxisSize.min, children: [

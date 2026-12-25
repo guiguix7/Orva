@@ -32,10 +32,20 @@ class CalendarPage extends ConsumerStatefulWidget {
     this.initialDate,
     this.initialMode = CalendarViewMode.day,
     this.initialEntryId,
+    this.openNewBlockOnStart = false,
+    this.openGoogleSheetOnStart = false,
   });
 
   final DateTime? initialDate;
   final CalendarViewMode initialMode;
+
+  /// Opens the new-block editor once the first load finishes. Used by the
+  /// launcher shortcut "Novo bloco".
+  final bool openNewBlockOnStart;
+
+  /// Opens the Google Agenda panel once the first load finishes. Used by the
+  /// launcher shortcut "Google Agenda".
+  final bool openGoogleSheetOnStart;
 
   /// Entry to open as soon as the day view finishes loading, used by Home to
   /// navigate straight from a next-activity card to its details.
@@ -58,6 +68,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
   String? _googleRangeKey;
   String? _googleError;
   int _loadToken = 0;
+  bool _pendingNewBlock = false;
+  bool _pendingGoogleSheet = false;
 
   @override
   void initState() {
@@ -67,6 +79,8 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     _selectedMonthDay = _anchor;
     _mode = widget.initialMode;
     _pendingEntryId = widget.initialEntryId;
+    _pendingNewBlock = widget.openNewBlockOnStart;
+    _pendingGoogleSheet = widget.openGoogleSheetOnStart;
     _load();
   }
 
@@ -146,6 +160,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
         _loading = false;
       });
       _openInitialEntryIfNeeded();
+      _openPendingStartActions();
     } catch (error) {
       if (!mounted || loadToken != _loadToken) return;
       setState(() => _loading = false);
@@ -229,6 +244,24 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     if (created == true) {
       await _load(forceGoogle: true);
       if (mounted) showOrvaMessage(context, 'Evento criado no Google Agenda.');
+    }
+  }
+
+  void _openPendingStartActions() {
+    if (_pendingNewBlock) {
+      _pendingNewBlock = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await _openEditor(startMinute: 9 * 60);
+      });
+      return;
+    }
+    if (_pendingGoogleSheet) {
+      _pendingGoogleSheet = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted) return;
+        await _openGoogleSheet();
+      });
     }
   }
 
@@ -570,6 +603,7 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             _GoogleErrorBanner(
               message: _googleError!,
               onTap: _openGoogleSheet,
+              onRetry: () => _load(forceGoogle: true),
             ),
           Expanded(
             child: _loading
@@ -1238,10 +1272,15 @@ class _DayTimelineState extends State<DayTimeline> {
 }
 
 class _GoogleErrorBanner extends StatelessWidget {
-  const _GoogleErrorBanner({required this.message, required this.onTap});
+  const _GoogleErrorBanner({
+    required this.message,
+    required this.onTap,
+    required this.onRetry,
+  });
 
   final String message;
   final VoidCallback onTap;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -1277,6 +1316,21 @@ class _GoogleErrorBanner extends StatelessWidget {
                       color: OrvaColors.error,
                       fontSize: 12,
                     ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Tentar novamente',
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  onPressed: onRetry,
+                  icon: const Icon(
+                    Icons.refresh_rounded,
+                    size: 18,
+                    color: OrvaColors.error,
                   ),
                 ),
                 const Icon(

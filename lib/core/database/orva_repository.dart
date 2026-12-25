@@ -1138,3 +1138,8 @@ final quotesEnabledProvider = FutureProvider<bool>((ref) async {
   final value = await ref.watch(repositoryProvider).getSetting('quotes_enabled');
   return value != '0'; // ativado por padrão
 });
+
+final accentPaletteProvider = FutureProvider<String>((ref) async {
+  final value = await ref.watch(repositoryProvider).getSetting('accent_palette');
+  return value == null || value.trim().isEmpty ? 'esmeralda' : value.trim();
+});

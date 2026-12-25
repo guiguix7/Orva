@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -193,6 +194,14 @@ class HomeHero extends StatelessWidget {
     final muted = const Color(0xFFAFC7C2);
     final faint = const Color(0xFF87A29D);
     final openDay = !overview.hasEntries && checklist.total == 0;
+    final legend = <String>[];
+    for (final item in overview.items) {
+      if (item.entry.isExecuted) continue;
+      final category = item.entry.category.trim().isEmpty
+          ? 'Sem categoria'
+          : item.entry.category.trim();
+      if (!legend.contains(category)) legend.add(category);
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -265,6 +274,38 @@ class HomeHero extends StatelessWidget {
                   ),
               ],
             ),
+            if (legend.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  for (final category in legend)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: OrvaCategoryPalette.onDark(category),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          category,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            height: 1.2,
+                            color: Color(0xFFD7E5E1),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             Wrap(
               spacing: 16,
@@ -590,12 +631,12 @@ class _DayRibbon extends StatelessWidget {
         planned.add((
           start: item.entry.startMinute,
           end: item.entry.endMinute,
-          color: OrvaCategoryPalette.of(context, item.entry.category),
+          color: OrvaCategoryPalette.onDark(item.entry.category),
         ));
       }
     }
     return SizedBox(
-      height: 12,
+      height: 14,
       width: double.infinity,
       child: CustomPaint(
         painter: _DayRibbonPainter(
@@ -637,9 +678,13 @@ class _DayRibbonPainter extends CustomPainter {
       final left = segment.start / 1440 * size.width;
       final width = (segment.end - segment.start) / 1440 * size.width;
       if (width <= 0) continue;
-      canvas.drawRect(
-        Rect.fromLTWH(left, 0, math.max(width, 1.5), size.height),
-        Paint()..color = segment.color.withValues(alpha: 0.9),
+      final gap = width > 4 ? 1.5 : 0.0;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(left, 0, math.max(width - gap, 2), size.height),
+          const Radius.circular(3),
+        ),
+        Paint()..color = segment.color,
       );
     }
     for (final segment in executed) {
@@ -662,8 +707,10 @@ class _DayRibbonPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DayRibbonPainter oldDelegate) =>
       oldDelegate.nowMinute != nowMinute ||
-      oldDelegate.planned.length != planned.length ||
-      oldDelegate.executed.length != executed.length;
+      oldDelegate.trackColor != trackColor ||
+      oldDelegate.executionColor != executionColor ||
+      !listEquals(oldDelegate.planned, planned) ||
+      !listEquals(oldDelegate.executed, executed);
 }
 
 // ---------------------------------------------------------------------------
@@ -854,16 +901,76 @@ class _SoftIcon extends StatelessWidget {
 // Quick actions
 // ---------------------------------------------------------------------------
 
-enum HomeQuickAction { block, task, execution, habit, calendar }
+enum HomeQuickAction { block, task, execution, habit, calendar, google }
+
+/// Default order of the Home quick action bar. Users can hide or reorder these
+/// actions in "Personalizar início"; the choice is stored locally as JSON.
+const List<HomeQuickAction> defaultHomeQuickActions = [
+  HomeQuickAction.block,
+  HomeQuickAction.task,
+  HomeQuickAction.execution,
+  HomeQuickAction.habit,
+  HomeQuickAction.calendar,
+];
+
+HomeQuickAction? homeQuickActionFromId(String id) {
+  final key = id.trim().toLowerCase();
+  for (final action in HomeQuickAction.values) {
+    if (action.name == key) return action;
+  }
+  return null;
+}
+
+List<HomeQuickAction> parseHomeQuickActions(Object? raw) {
+  if (raw is! String || raw.trim().isEmpty) return defaultHomeQuickActions;
+  try {
+    final decoded = jsonDecode(raw);
+    if (decoded is List) {
+      final result = <HomeQuickAction>[];
+      for (final entry in decoded.whereType<String>()) {
+        final action = homeQuickActionFromId(entry);
+        if (action != null && !result.contains(action)) result.add(action);
+      }
+      if (result.isNotEmpty) return List.unmodifiable(result);
+    }
+  } on FormatException {
+    // A malformed preference falls back to the default shortcuts.
+  }
+  return defaultHomeQuickActions;
+}
+
+IconData homeQuickActionIcon(HomeQuickAction action) => switch (action) {
+  HomeQuickAction.block => Icons.schedule_rounded,
+  HomeQuickAction.task => Icons.add_task_rounded,
+  HomeQuickAction.execution => Icons.timer_outlined,
+  HomeQuickAction.habit => Icons.repeat_rounded,
+  HomeQuickAction.calendar => Icons.calendar_month_outlined,
+  HomeQuickAction.google => Icons.event_available_rounded,
+};
+
+String homeQuickActionLabel(HomeQuickAction action) => switch (action) {
+  HomeQuickAction.block => 'Bloco',
+  HomeQuickAction.task => 'Tarefa',
+  HomeQuickAction.execution => 'Registro',
+  HomeQuickAction.habit => 'Hábito',
+  HomeQuickAction.calendar => 'Agenda',
+  HomeQuickAction.google => 'Google',
+};
 
 class HomeQuickActionBar extends StatelessWidget {
-  const HomeQuickActionBar({super.key, required this.onAction});
+  const HomeQuickActionBar({
+    super.key,
+    required this.onAction,
+    this.actions = defaultHomeQuickActions,
+  });
 
+  final List<HomeQuickAction> actions;
   final ValueChanged<HomeQuickAction> onAction;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final visible = actions.isEmpty ? defaultHomeQuickActions : actions;
     return Container(
       decoration: BoxDecoration(
         color: isDark ? OrvaColors.darkSurface : OrvaColors.surface,
@@ -872,7 +979,7 @@ class HomeQuickActionBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          for (final action in HomeQuickAction.values)
+          for (final action in visible)
             Expanded(
               child: _QuickActionButton(
                 action: action,
@@ -893,32 +1000,15 @@ class _QuickActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, label, color) = switch (action) {
-      HomeQuickAction.block => (
-        Icons.schedule_rounded,
-        'Bloco',
-        OrvaColors.primary,
-      ),
-      HomeQuickAction.task => (
-        Icons.add_task_rounded,
-        'Tarefa',
-        OrvaColors.success,
-      ),
-      HomeQuickAction.execution => (
-        Icons.timer_outlined,
-        'Registro',
-        OrvaColors.information,
-      ),
-      HomeQuickAction.habit => (
-        Icons.repeat_rounded,
-        'Hábito',
-        OrvaColors.terracotta,
-      ),
-      HomeQuickAction.calendar => (
-        Icons.calendar_month_outlined,
-        'Agenda',
-        OrvaColors.secondaryText,
-      ),
+    final icon = homeQuickActionIcon(action);
+    final label = homeQuickActionLabel(action);
+    final color = switch (action) {
+      HomeQuickAction.block => OrvaColors.primary,
+      HomeQuickAction.task => OrvaColors.success,
+      HomeQuickAction.execution => OrvaColors.information,
+      HomeQuickAction.habit => OrvaColors.terracotta,
+      HomeQuickAction.calendar => OrvaColors.secondaryText,
+      HomeQuickAction.google => OrvaColors.information,
     };
     return Semantics(
       button: true,
@@ -1564,19 +1654,14 @@ class DayAllocationCard extends StatelessWidget {
   final int plannedMinutes;
   final VoidCallback onOpen;
 
-  static const _colors = [
-    OrvaColors.primary,
-    OrvaColors.information,
-    OrvaColors.terracotta,
-    OrvaColors.mustard,
-    OrvaColors.success,
-    Color(0xFF8B6B9E),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final entries = categories.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
+    final entryColors = [
+      for (final entry in entries)
+        OrvaCategoryPalette.of(context, entry.key),
+    ];
     final occupied = plannedMinutes.clamp(0, 1440);
     final free = 1440 - occupied;
 
@@ -1621,7 +1706,7 @@ class DayAllocationCard extends StatelessWidget {
                                 minutes: entries
                                     .map((entry) => entry.value)
                                     .toList(),
-                                colors: _colors,
+                                colors: entryColors,
                                 freeMinutes: free,
                                 emptyColor: _hairline(context),
                               ),
@@ -1669,7 +1754,7 @@ class DayAllocationCard extends StatelessWidget {
                                       height: 8,
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
-                                        color: _colors[index % _colors.length],
+                                        color: entryColors[index],
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -1757,7 +1842,8 @@ class _DailyRingPainter extends CustomPainter {
   bool shouldRepaint(covariant _DailyRingPainter oldDelegate) =>
       oldDelegate.freeMinutes != freeMinutes ||
       oldDelegate.emptyColor != emptyColor ||
-      !listEquals(oldDelegate.minutes, minutes);
+      !listEquals(oldDelegate.minutes, minutes) ||
+      !listEquals(oldDelegate.colors, colors);
 }
 
 // ---------------------------------------------------------------------------

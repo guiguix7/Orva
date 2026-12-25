@@ -183,7 +183,9 @@ identifiers, not secrets. It can be replaced at runtime in
   3. If Google Auth Platform asks to configure the OAuth consent screen, choose
      **External**, fill in app name and support email, and under **Audience**
      add your own Google account as a test user (free; up to 100 test users in
-     Testing mode).
+     Testing mode). While the project stays in Testing mode, Google shows an
+     "app isn't verified" warning: tap **Avançado → Acessar projeto (não seguro)**
+     to continue with the test account.
   4. For Android debug builds, add the signing SHA-1 fingerprint to an Android
      OAuth client for `com.appguilherme.orva` in the same project.
 - **Session behavior:** the panel pre-initializes Google Sign-In when it opens
@@ -194,6 +196,24 @@ the ~1 hour token expires, tap **Conectar Google Agenda** again. Google events
 are fetched only for the visible period, split at local midnight, never copied
 into SQLite and never shown in Android widgets. Disconnecting clears the session
 and revokes cached tokens.
+
+### Personalization and shortcuts
+
+- **Accent palettes:** Settings → Aparência offers five local accents
+  (Esmeralda, Terracota, Ouro, Oceano and Ameixa) applied to buttons, charts,
+  calendar highlights and brand surfaces. Theme mode stays independent (light,
+  dark, system or automatic by time); nothing leaves the device.
+- **Home quick actions:** Home → customize icon lets the user show, hide and
+  reorder the quick action bar (Bloco, Tarefa, Registro, Hábito, Agenda and the
+  optional Google shortcut). The order is stored in the local `home_quick_actions`
+  setting.
+- **Android launcher shortcuts:** long-press the Orva icon to open **Novo bloco**,
+  **Nova tarefa**, **Agenda** or **Google Agenda** directly. Shortcuts reuse the
+  same validated in-app routes as the home-screen widgets.
+- **Category colors:** planned time uses one semantic color per category across
+  the Seu Dia ribbon, its legend, the day-allocation chart, the timeline and the
+  calendar. On the dark hero surface the ribbon uses brighter tones so segments
+  are not camouflaged.
 
 ## Project structure
 

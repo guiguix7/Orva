@@ -421,6 +421,37 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('quick action customization persists a new shortcut', (
+    tester,
+  ) async {
+    await seedToday();
+    await pumpHome(
+      tester,
+      size: const Size(390, 1600),
+      theme: buildOrvaLightTheme(),
+    );
+    expect(find.text('Google'), findsNothing);
+
+    await tester.tap(find.byTooltip('Personalizar início'));
+    await tester.pumpAndSettle();
+    final googleRow = find.widgetWithText(ListTile, 'Google');
+    await tester.ensureVisible(googleRow);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: googleRow, matching: find.byType(Switch)),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      await repository.getSetting('home_quick_actions'),
+      contains('google'),
+    );
+
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(find.text('Google'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('large text and long hobby names do not overflow', (
     tester,
   ) async {

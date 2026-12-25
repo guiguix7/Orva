@@ -1,5 +1,99 @@
 import 'package:flutter/material.dart';
 
+/// User-selectable accent palette. Each palette ships explicit light/dark
+/// tones so contrast with white text and dark surfaces stays readable.
+final class OrvaAccentPalette {
+  const OrvaAccentPalette({
+    required this.id,
+    required this.label,
+    required this.primary,
+    required this.primary900,
+    required this.primary500,
+    required this.primary300,
+    required this.primary100,
+    required this.primary50,
+    required this.darkPrimary,
+  });
+
+  final String id;
+  final String label;
+  final Color primary;
+  final Color primary900;
+  final Color primary500;
+  final Color primary300;
+  final Color primary100;
+  final Color primary50;
+  final Color darkPrimary;
+
+  static const String defaultId = 'esmeralda';
+
+  static const List<OrvaAccentPalette> values = [
+    OrvaAccentPalette(
+      id: 'esmeralda',
+      label: 'Esmeralda',
+      primary: Color(0xFF2F5D57),
+      primary900: Color(0xFF16312E),
+      primary500: Color(0xFF4A857E),
+      primary300: Color(0xFF8FB8B2),
+      primary100: Color(0xFFDCEAE7),
+      primary50: Color(0xFFEFF6F4),
+      darkPrimary: Color(0xFF7FB8B1),
+    ),
+    OrvaAccentPalette(
+      id: 'terracota',
+      label: 'Terracota',
+      primary: Color(0xFF9A4F32),
+      primary900: Color(0xFF3A1E13),
+      primary500: Color(0xFFC97B5A),
+      primary300: Color(0xFFE4B29B),
+      primary100: Color(0xFFF7E4DA),
+      primary50: Color(0xFFFBF3EF),
+      darkPrimary: Color(0xFFE7AE96),
+    ),
+    OrvaAccentPalette(
+      id: 'ouro',
+      label: 'Ouro',
+      primary: Color(0xFF8A681C),
+      primary900: Color(0xFF2E2208),
+      primary500: Color(0xFFC2932F),
+      primary300: Color(0xFFE5C681),
+      primary100: Color(0xFFF7EAC9),
+      primary50: Color(0xFFFCF8ED),
+      darkPrimary: Color(0xFFE8C06A),
+    ),
+    OrvaAccentPalette(
+      id: 'oceano',
+      label: 'Oceano',
+      primary: Color(0xFF2F6082),
+      primary900: Color(0xFF132838),
+      primary500: Color(0xFF4F82A6),
+      primary300: Color(0xFF9FBED5),
+      primary100: Color(0xFFDBE8F2),
+      primary50: Color(0xFFEEF5FA),
+      darkPrimary: Color(0xFF93C0DF),
+    ),
+    OrvaAccentPalette(
+      id: 'ameixa',
+      label: 'Ameixa',
+      primary: Color(0xFF6B4A7C),
+      primary900: Color(0xFF2B1D33),
+      primary500: Color(0xFF8E6DA0),
+      primary300: Color(0xFFBDA7CB),
+      primary100: Color(0xFFEBE2F1),
+      primary50: Color(0xFFF6F1F9),
+      darkPrimary: Color(0xFFC6AAD4),
+    ),
+  ];
+
+  static OrvaAccentPalette byId(String? id) {
+    final key = id?.trim().toLowerCase();
+    for (final palette in values) {
+      if (palette.id == key) return palette;
+    }
+    return values.first;
+  }
+}
+
 abstract final class OrvaColors {
   static const canvas = Color(0xFFFAF7F2);
   static const surface = Color(0xFFFFFFFF);
@@ -9,12 +103,6 @@ abstract final class OrvaColors {
   static const text = Color(0xFF2B2A28);
   static const secondaryText = Color(0xFF6B6862);
   static const tertiaryText = Color(0xFF9C9790);
-  static const primary = Color(0xFF2F5D57);
-  static const primary900 = Color(0xFF16312E);
-  static const primary500 = Color(0xFF4A857E);
-  static const primary300 = Color(0xFF8FB8B2);
-  static const primary100 = Color(0xFFDCEAE7);
-  static const primary50 = Color(0xFFEFF6F4);
   static const terracotta = Color(0xFFC97B5A);
   static const terracottaLight = Color(0xFFF6E3D8);
   static const mustard = Color(0xFFE0A93B);
@@ -29,7 +117,29 @@ abstract final class OrvaColors {
   static const darkBorder = Color(0xFF3A3633);
   static const darkText = Color(0xFFF0EBE3);
   static const darkSecondary = Color(0xFFA8A29A);
-  static const darkPrimary = Color(0xFF7FB8B1);
+
+  static OrvaAccentPalette _accent = OrvaAccentPalette.values.first;
+
+  /// Active palette, selected in Settings → Aparência and persisted locally.
+  static OrvaAccentPalette get accent => _accent;
+
+  /// Applies the accent palette before the next theme build.
+  static void applyAccent(String? id) {
+    _accent = OrvaAccentPalette.byId(id);
+  }
+
+  /// Resets to the default palette. Used by tests to keep isolation.
+  static void resetAccent() {
+    _accent = OrvaAccentPalette.values.first;
+  }
+
+  static Color get primary => _accent.primary;
+  static Color get primary900 => _accent.primary900;
+  static Color get primary500 => _accent.primary500;
+  static Color get primary300 => _accent.primary300;
+  static Color get primary100 => _accent.primary100;
+  static Color get primary50 => _accent.primary50;
+  static Color get darkPrimary => _accent.darkPrimary;
 }
 
 /// Estilo para números/horários/contadores (ver seção 9 do prompt mestre).
@@ -85,7 +195,7 @@ ThemeData buildOrvaLightTheme() {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.borderStrong)),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.border)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.primary, width: 1.5)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: OrvaColors.primary, width: 1.5)),
       errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.error)),
       labelStyle: const TextStyle(color: OrvaColors.secondaryText),
       hintStyle: const TextStyle(color: OrvaColors.tertiaryText),
@@ -176,7 +286,7 @@ ThemeData buildOrvaDarkTheme() {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.darkBorder)),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.darkBorder)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.darkPrimary, width: 1.5)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: OrvaColors.darkPrimary, width: 1.5)),
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: OrvaColors.darkPrimary, foregroundColor: OrvaColors.primary900, minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
     textTheme: const TextTheme(
@@ -188,7 +298,12 @@ ThemeData buildOrvaDarkTheme() {
       bodyMedium: TextStyle(fontSize: 14, height: 1.45, color: OrvaColors.darkSecondary),
       bodySmall: TextStyle(fontSize: 13, height: 1.4, color: OrvaColors.darkSecondary),
     ),
-    navigationBarTheme: const NavigationBarThemeData(backgroundColor: OrvaColors.darkSurface, indicatorColor: Color(0xFF334742), elevation: 0, height: 72),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: OrvaColors.darkSurface,
+      indicatorColor: OrvaColors.accent.primary500.withValues(alpha: 0.38),
+      elevation: 0,
+      height: 72,
+    ),
     snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16)),
     dialogTheme: DialogThemeData(
       backgroundColor: OrvaColors.darkSurface,
