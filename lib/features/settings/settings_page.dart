@@ -458,7 +458,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 const SizedBox(height: 26),
                 Text(
-                  'Orva · versão 3.1.0+6',
+                  'Orva · versão 3.2.0+7',
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),

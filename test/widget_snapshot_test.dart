@@ -60,6 +60,12 @@ void main() {
     ),
   ];
 
+  int categoryColor(String category) => switch (category) {
+    'Exercício' => 0x7ED39A,
+    'Estudo' => 0x6FD0C4,
+    _ => 0xB9B4AC,
+  };
+
   WidgetSnapshot populated({bool locked = false}) {
     final now = DateTime(2026, 11, 16, 19, 45);
     final report = buildHabitReport(
@@ -144,6 +150,7 @@ void main() {
       ),
       betoName: 'Beto',
       alfredoName: 'Alfredo',
+      categoryColor: categoryColor,
     );
   }
 
@@ -195,9 +202,29 @@ void main() {
     expect(snapshot.routine.summary, '3 blocos na rotina de hoje');
     expect(snapshot.routine.items.length, 3);
     expect(snapshot.routine.items.first.title, 'Treino');
+    expect(snapshot.routine.items.first.isPast, isTrue);
+    expect(snapshot.routine.items.first.subtitle, 'Exercício · sem registro');
+    expect(snapshot.routine.items.first.colorValue, 0x7ED39A);
     expect(snapshot.routine.items[1].title, 'Faculdade');
     expect(snapshot.routine.items[1].isLive, isTrue);
-    expect(snapshot.routine.items[2].subtitle, 'Leitura · planejado');
+    expect(snapshot.routine.items[1].subtitle, 'Estudo · até 21:30');
+    expect(snapshot.routine.items[2].subtitle, 'Leitura · 1h');
+    expect(snapshot.routine.plannedDetail, '3 blocos · 17% do dia');
+    expect(snapshot.routine.executedDetail, '13% do planejado');
+    expect(snapshot.routine.statsLabel, '20h livres · 2h 45min por vir');
+    expect(snapshot.routine.nowMinute, 19 * 60 + 45);
+    expect(snapshot.routine.legend.map((entry) => entry.name), [
+      'Exercício',
+      'Estudo',
+      'Leitura',
+    ]);
+    expect(snapshot.routine.legend.first.colorValue, 0x7ED39A);
+    expect(snapshot.routine.legend[1].colorValue, 0x6FD0C4);
+    expect(snapshot.routine.segments.length, 4);
+    expect(snapshot.routine.segments.first.isExecuted, isFalse);
+    expect(snapshot.routine.segments.first.colorValue, 0x7ED39A);
+    expect(snapshot.routine.segments.last.isExecuted, isTrue);
+    expect(snapshot.routine.segments.last.startMinute, 6 * 60 + 40);
   });
 
   test('routine summary admits when more blocks exist than rendered', () {
@@ -234,6 +261,88 @@ void main() {
     );
     expect(snapshot.routine.items.length, 4);
     expect(snapshot.routine.summary, 'Mostrando 4 de 6 blocos de hoje');
+    expect(snapshot.routine.plannedDetail, '6 blocos · 19% do dia');
+    expect(snapshot.routine.segments.length, 6);
+    expect(snapshot.routine.legend.length, 1);
+  });
+
+  test('routine includes obligations and meals but not executions', () {
+    final now = DateTime(2026, 11, 16, 9, 30);
+    final snapshot = buildWidgetSnapshot(
+      now: now,
+      locked: false,
+      overview: HomeOverview.build(
+        entries: [
+          entry(
+            id: 'academia',
+            kind: CalendarEntryKind.plannedBlock,
+            title: 'Academia',
+            start: 7 * 60,
+            end: 8 * 60,
+            category: 'Exercício',
+          ),
+          entry(
+            id: 'escola',
+            kind: CalendarEntryKind.obligation,
+            title: 'Escola',
+            start: 8 * 60,
+            end: 12 * 60,
+            category: 'Estudos',
+          ),
+          entry(
+            id: 'almoco',
+            kind: CalendarEntryKind.mealPlan,
+            title: 'Almoço',
+            start: 12 * 60,
+            end: 13 * 60,
+            category: 'Alimentação',
+          ),
+          entry(
+            id: 'caminhada',
+            kind: CalendarEntryKind.execution,
+            title: 'Caminhada',
+            start: 14 * 60,
+            end: 15 * 60,
+            category: 'Exercício',
+          ),
+        ],
+        now: now,
+      ),
+      checklist: ChecklistDigest.empty,
+      checklistItems: const [],
+      goals: const [],
+      study: const StudyDigest(
+        minutes: 0,
+        sessions: 0,
+        reviews: 0,
+        studyDays: 0,
+      ),
+      habits: HabitReport.empty,
+      comparison: const ComparisonSummary.empty(),
+      betoName: 'Beto',
+      alfredoName: 'Alfredo',
+      categoryColor: categoryColor,
+    );
+    expect(snapshot.routine.items.map((item) => item.title), [
+      'Academia',
+      'Escola',
+      'Almoço',
+    ]);
+    expect(snapshot.routine.summary, '3 blocos na rotina de hoje');
+    expect(snapshot.routine.plannedDetail, '3 blocos · 25% do dia');
+    expect(snapshot.routine.executedDetail, '17% do planejado');
+    expect(snapshot.routine.items[0].subtitle, 'Exercício · sem registro');
+    expect(snapshot.routine.items[1].isLive, isTrue);
+    expect(snapshot.routine.items[1].subtitle, 'Estudos · até 12:00');
+    expect(snapshot.routine.items[2].subtitle, 'Alimentação · 1h');
+    expect(snapshot.routine.legend.map((entry) => entry.name), [
+      'Exercício',
+      'Estudos',
+      'Alimentação',
+    ]);
+    expect(snapshot.routine.segments.where((s) => !s.isExecuted).length, 3);
+    expect(snapshot.routine.segments.where((s) => s.isExecuted).length, 1);
+    expect(snapshot.routine.segments.last.startMinute, 14 * 60);
   });
 
   test('locked snapshot contains no user content', () {
@@ -245,6 +354,9 @@ void main() {
     expect(snapshot.habits.items, isEmpty);
     expect(snapshot.agenda.items, isEmpty);
     expect(snapshot.routine.items, isEmpty);
+    expect(snapshot.routine.segments, isEmpty);
+    expect(snapshot.routine.legend, isEmpty);
+    expect(snapshot.routine.plannedDetail, isEmpty);
     expect(snapshot.comparison.alfredoPercent, isNull);
     final json = snapshot.toJson().toString();
     expect(json.contains('Faculdade'), isFalse);
@@ -282,6 +394,8 @@ void main() {
     expect(snapshot.comparison.statusLabel, 'Sem critérios ativos');
     expect(snapshot.agenda.items, isEmpty);
     expect(snapshot.routine.items, isEmpty);
+    expect(snapshot.routine.segments, isEmpty);
+    expect(snapshot.routine.legend, isEmpty);
     expect(snapshot.routine.summary, 'Nenhum bloco de rotina para hoje.');
   });
 
@@ -327,6 +441,20 @@ void main() {
     expect(
       json.keys,
       containsAll(['today', 'progress', 'tasks', 'comparison', 'routine']),
+    );
+    final routineJson = json['routine'] as Map<String, Object?>;
+    expect(
+      routineJson.keys,
+      containsAll([
+        'summary',
+        'items',
+        'segments',
+        'legend',
+        'plannedDetail',
+        'executedDetail',
+        'statsLabel',
+        'nowMinute',
+      ]),
     );
     expect(json.toString().toLowerCase().contains('note'), isFalse);
     expect(json.toString().toLowerCase().contains('journal'), isFalse);

@@ -93,9 +93,29 @@ data class WidgetSnapshot(
         val title: String,
         val subtitle: String,
         val isLive: Boolean,
+        val colorValue: Int = 0xB9B4AC,
+        val isPast: Boolean = false,
     )
 
-    data class RoutineList(val summary: String, val items: List<RoutineItem>)
+    data class RoutineSegment(
+        val startMinute: Int,
+        val endMinute: Int,
+        val colorValue: Int,
+        val isExecuted: Boolean,
+    )
+
+    data class RoutineLegend(val name: String, val colorValue: Int)
+
+    data class RoutineList(
+        val summary: String = "",
+        val items: List<RoutineItem> = emptyList(),
+        val segments: List<RoutineSegment> = emptyList(),
+        val legend: List<RoutineLegend> = emptyList(),
+        val plannedDetail: String = "",
+        val executedDetail: String = "",
+        val statsLabel: String = "",
+        val nowMinute: Int = 0,
+    )
 
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
@@ -123,7 +143,7 @@ data class WidgetSnapshot(
                     study = json.optJSONObject("study")?.toStudy() ?: emptyStudy(),
                     agenda = json.optJSONObject("agenda")?.toAgendaList() ?: AgendaList("", emptyList()),
                     routine = json.optJSONObject("routine")?.toRoutineList()
-                        ?: RoutineList("", emptyList()),
+                        ?: RoutineList(),
                 )
             } catch (_: Exception) {
                 null
@@ -221,8 +241,28 @@ data class WidgetSnapshot(
                     title = it.optString("title"),
                     subtitle = it.optString("subtitle"),
                     isLive = it.optBoolean("isLive", false),
+                    colorValue = it.optInt("colorValue", 0xB9B4AC) and 0xFFFFFF,
+                    isPast = it.optBoolean("isPast", false),
                 )
             },
+            segments = optJSONArray("segments").mapObjects {
+                RoutineSegment(
+                    startMinute = it.optInt("startMinute", 0).coerceIn(0, 1440),
+                    endMinute = it.optInt("endMinute", 0).coerceIn(0, 1440),
+                    colorValue = it.optInt("colorValue", 0xB9B4AC) and 0xFFFFFF,
+                    isExecuted = it.optBoolean("isExecuted", false),
+                )
+            },
+            legend = optJSONArray("legend").mapObjects {
+                RoutineLegend(
+                    name = it.optString("name"),
+                    colorValue = it.optInt("colorValue", 0xB9B4AC) and 0xFFFFFF,
+                )
+            },
+            plannedDetail = optString("plannedDetail"),
+            executedDetail = optString("executedDetail"),
+            statsLabel = optString("statsLabel"),
+            nowMinute = optInt("nowMinute", 0).coerceIn(0, 1440),
         )
 
         private fun JSONObject.optNullableInt(key: String): Int? =

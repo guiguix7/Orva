@@ -12,6 +12,7 @@ import '../domain/comparison_scoring.dart';
 import '../domain/home_overview.dart';
 import '../domain/widget_snapshot.dart';
 import '../logging/orva_diagnostics.dart';
+import '../theme/orva_tokens.dart';
 import 'widget_bridge.dart';
 
 /// Loads the same projections the Home screen uses, then publishes a sanitized
@@ -170,6 +171,10 @@ class WidgetSyncService {
         comparison: summary,
         betoName: _profileName(profiles, 'beto', 'Beto'),
         alfredoName: _profileName(profiles, 'alfredo', 'Alfredo'),
+        // Same bright category colors the Home "Seu Dia" ribbon uses on its
+        // dark surface. Only opaque RGB is carried in the snapshot.
+        categoryColor: (category) =>
+            OrvaCategoryPalette.onDark(category).toARGB32() & 0xFFFFFF,
       );
       await OrvaWidgetBridge.saveSnapshot(snapshot);
     } catch (error, stackTrace) {

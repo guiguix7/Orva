@@ -24,7 +24,12 @@ abstract class OrvaWidgetProvider : AppWidgetProvider() {
     abstract val layoutRes: Int
     abstract val route: String
     abstract val darkSurface: Boolean
-    abstract fun bind(context: Context, views: RemoteViews, snapshot: WidgetSnapshot)
+    abstract fun bind(
+        context: Context,
+        views: RemoteViews,
+        snapshot: WidgetSnapshot,
+        widgetId: Int,
+    )
 
     override fun onUpdate(
         context: Context,
@@ -85,7 +90,7 @@ abstract class OrvaWidgetProvider : AppWidgetProvider() {
                 },
             )
         } else {
-            bind(context, views, snapshot!!)
+            bind(context, views, snapshot!!, widgetId)
         }
         views.setTextViewText(R.id.widget_updated, OrvaWidgetStore.ageLabel(snapshot))
         return views

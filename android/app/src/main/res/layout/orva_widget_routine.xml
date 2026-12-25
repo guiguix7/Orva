@@ -5,7 +5,10 @@
     android:layout_height="match_parent"
     android:background="@drawable/orva_widget_background_dark"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingStart="16dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="12dp">
 
     <include layout="@layout/widget_locked" />
 
@@ -16,41 +19,302 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <TextView
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:letterSpacing="0.08"
-            android:text="ROTINA · HOJE"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.08"
+                android:text="SEU DIA"
+                android:textColor="@color/orva_widget_dark_secondary"
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/widget_routine_date"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:gravity="end"
+                android:maxLines="1"
+                android:text="SEXTA-FEIRA, 25 DE DEZEMBRO"
+                android:textColor="@color/orva_widget_dark_secondary"
+                android:textSize="8sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/widget_routine_metrics"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:text="PLANEJADO"
+                    android:textColor="@color/orva_widget_dark_secondary"
+                    android:textSize="8sp" />
+
+                <TextView
+                    android:id="@+id/widget_routine_planned"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:text="2h"
+                    android:textColor="@color/orva_widget_dark_text"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_routine_planned_detail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="3 blocos · 8% do dia"
+                    android:textColor="@color/orva_widget_dark_secondary"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="1dp"
+                android:layout_height="46dp"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
+                android:background="#1FFFFFFF"
+                android:text="" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:text="EXECUTADO"
+                    android:textColor="@color/orva_widget_dark_secondary"
+                    android:textSize="8sp" />
+
+                <TextView
+                    android:id="@+id/widget_routine_executed"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="monospace"
+                    android:maxLines="1"
+                    android:text="0min"
+                    android:textColor="#A8D5C8"
+                    android:textSize="22sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/widget_routine_executed_detail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="nenhum registro hoje"
+                    android:textColor="@color/orva_widget_dark_secondary"
+                    android:textSize="9sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/widget_routine_ribbon"
+            android:layout_width="match_parent"
+            android:layout_height="10dp"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/orva_widget_ribbon_track"
+            android:contentDescription="Linha do dia"
+            android:scaleType="fitXY"
+            android:src="@android:color/transparent" />
+
+        <LinearLayout
+            android:id="@+id/widget_routine_legend"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/widget_routine_legend_1"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widget_routine_legend_dot_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="●"
+                    android:textColor="@color/orva_widget_dark_secondary"
+                    android:textSize="8sp" />
+
+                <TextView
+                    android:id="@+id/widget_routine_legend_name_1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="3dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Lazer"
+                    android:textColor="#D7E5E1"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/widget_routine_legend_2"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widget_routine_legend_dot_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="●"
+                    android:textColor="@color/orva_widget_dark_secondary"
+                    android:textSize="8sp" />
+
+                <TextView
+                    android:id="@+id/widget_routine_legend_name_2"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="3dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Estudos"
+                    android:textColor="#D7E5E1"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/widget_routine_legend_3"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widget_routine_legend_dot_3"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="●"
+                    android:textColor="@color/orva_widget_dark_secondary"
+                    android:textSize="8sp" />
+
+                <TextView
+                    android:id="@+id/widget_routine_legend_name_3"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="3dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Trabalho"
+                    android:textColor="#D7E5E1"
+                    android:textSize="9sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/widget_routine_legend_4"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/widget_routine_legend_dot_4"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="●"
+                    android:textColor="@color/orva_widget_dark_secondary"
+                    android:textSize="8sp" />
+
+                <TextView
+                    android:id="@+id/widget_routine_legend_name_4"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="3dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Rotina"
+                    android:textColor="#D7E5E1"
+                    android:textSize="9sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_routine_stats"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="22h livres · 1h 28min por vir"
             android:textColor="@color/orva_widget_dark_secondary"
             android:textSize="9sp" />
 
         <TextView
-            android:id="@+id/widget_routine_summary"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:ellipsize="end"
-            android:fontFamily="sans-serif-medium"
-            android:maxLines="1"
-            android:text="3 blocos na rotina de hoje"
-            android:textColor="@color/orva_widget_dark_text"
-            android:textSize="14sp" />
+            android:layout_height="1dp"
+            android:layout_marginTop="7dp"
+            android:background="#1AFFFFFF"
+            android:text="" />
 
         <LinearLayout
             android:id="@+id/widget_routine_row_1"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="7dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/widget_routine_time_1"
-                android:layout_width="74dp"
+                android:layout_width="46dp"
                 android:layout_height="wrap_content"
+                android:fontFamily="monospace"
                 android:maxLines="1"
-                android:text="07:00–08:00"
+                android:text="00:45"
                 android:textColor="@color/orva_widget_dark_secondary"
-                android:textSize="10sp" />
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/widget_routine_dot_1"
+                android:layout_width="14dp"
+                android:layout_height="wrap_content"
+                android:text="●"
+                android:textColor="@color/orva_widget_accent"
+                android:textSize="8sp" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -64,9 +328,9 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Academia"
+                    android:text="Passeio"
                     android:textColor="@color/orva_widget_dark_text"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/widget_routine_subtitle_1"
@@ -74,27 +338,48 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Saúde · planejado"
+                    android:text="Lazer · até 01:45"
                     android:textColor="@color/orva_widget_dark_secondary"
-                    android:textSize="10sp" />
+                    android:textSize="9sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_routine_live_1"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:maxLines="1"
+                android:text="agora"
+                android:textColor="@color/orva_widget_accent"
+                android:textSize="8sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/widget_routine_row_2"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/widget_routine_time_2"
-                android:layout_width="74dp"
+                android:layout_width="46dp"
                 android:layout_height="wrap_content"
+                android:fontFamily="monospace"
                 android:maxLines="1"
-                android:text="08:00–12:00"
+                android:text="09:00"
                 android:textColor="@color/orva_widget_dark_secondary"
-                android:textSize="10sp" />
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/widget_routine_dot_2"
+                android:layout_width="14dp"
+                android:layout_height="wrap_content"
+                android:text="○"
+                android:textColor="@color/orva_widget_accent"
+                android:textSize="8sp" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -108,9 +393,9 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Trabalho"
+                    android:text="Estudos"
                     android:textColor="@color/orva_widget_dark_text"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/widget_routine_subtitle_2"
@@ -118,27 +403,48 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Trabalho · planejado"
+                    android:text="Estudos · 1h"
                     android:textColor="@color/orva_widget_dark_secondary"
-                    android:textSize="10sp" />
+                    android:textSize="9sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_routine_live_2"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:maxLines="1"
+                android:text="agora"
+                android:textColor="@color/orva_widget_accent"
+                android:textSize="8sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/widget_routine_row_3"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/widget_routine_time_3"
-                android:layout_width="74dp"
+                android:layout_width="46dp"
                 android:layout_height="wrap_content"
+                android:fontFamily="monospace"
                 android:maxLines="1"
-                android:text="19:30–21:30"
+                android:text="19:30"
                 android:textColor="@color/orva_widget_dark_secondary"
-                android:textSize="10sp" />
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/widget_routine_dot_3"
+                android:layout_width="14dp"
+                android:layout_height="wrap_content"
+                android:text="○"
+                android:textColor="@color/orva_widget_accent"
+                android:textSize="8sp" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -154,7 +460,7 @@
                     android:maxLines="1"
                     android:text="Faculdade"
                     android:textColor="@color/orva_widget_dark_text"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/widget_routine_subtitle_3"
@@ -162,27 +468,48 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Estudo · planejado"
+                    android:text="Estudo · 2h"
                     android:textColor="@color/orva_widget_dark_secondary"
-                    android:textSize="10sp" />
+                    android:textSize="9sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_routine_live_3"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:maxLines="1"
+                android:text="agora"
+                android:textColor="@color/orva_widget_accent"
+                android:textSize="8sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
             android:id="@+id/widget_routine_row_4"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/widget_routine_time_4"
-                android:layout_width="74dp"
+                android:layout_width="46dp"
                 android:layout_height="wrap_content"
+                android:fontFamily="monospace"
                 android:maxLines="1"
-                android:text="22:00–23:00"
+                android:text="22:00"
                 android:textColor="@color/orva_widget_dark_secondary"
-                android:textSize="10sp" />
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/widget_routine_dot_4"
+                android:layout_width="14dp"
+                android:layout_height="wrap_content"
+                android:text="○"
+                android:textColor="@color/orva_widget_accent"
+                android:textSize="8sp" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -198,7 +525,7 @@
                     android:maxLines="1"
                     android:text="Leitura"
                     android:textColor="@color/orva_widget_dark_text"
-                    android:textSize="13sp" />
+                    android:textSize="12sp" />
 
                 <TextView
                     android:id="@+id/widget_routine_subtitle_4"
@@ -206,17 +533,28 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="Estudo · planejado"
+                    android:text="Leitura · 1h"
                     android:textColor="@color/orva_widget_dark_secondary"
-                    android:textSize="10sp" />
+                    android:textSize="9sp" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/widget_routine_live_4"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:maxLines="1"
+                android:text="agora"
+                android:textColor="@color/orva_widget_accent"
+                android:textSize="8sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/widget_routine_empty"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             android:text="Nenhum bloco de rotina para hoje."
             android:textColor="@color/orva_widget_dark_secondary"
             android:textSize="12sp"
