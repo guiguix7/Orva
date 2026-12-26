@@ -12,6 +12,7 @@
   <img alt="Dart" src="https://img.shields.io/badge/Dart-3.13%2B-0175C2?logo=dart&logoColor=white">
   <img alt="Android" src="https://img.shields.io/badge/Android-7.0%2B-3DDC84?logo=android&logoColor=white">
   <img alt="Local-first" src="https://img.shields.io/badge/local--first-offline-2F5D57">
+  <a href="https://github.com/guiguix7/Orva/actions/workflows/flutter-validation.yml"><img alt="Flutter validation" src="https://github.com/guiguix7/Orva/actions/workflows/flutter-validation.yml/badge.svg?branch=main"></a>
 </p>
 
 ## What is Orva?
@@ -54,10 +55,12 @@ The product follows a few non-negotiable principles:
 | **Notes & journal** | Local notes with tags and search; one journal entry per date with optional mood. |
 | **Alter egos** | Fixed Beto-vs-Alfredo comparison with explicit periods, weighted traits, manual check-ins and habit/study-derived evidence. |
 | **Android widgets** | Nine launcher widgets (Today, Tasks, Progress, Beto vs. Alfredo, Goals, Habits, Studies, Agenda, Routine) rendered from a sanitized, versioned snapshot. |
+| **Missions & progression** | Manual and record-integrated missions, local XP ledger, levels, Chama streaks, cosmetic unlockables and optional local reminders. |
 | **Backup & lock** | Versioned JSON export/import inside a transaction, local PIN/biometric lock and sanitized diagnostics. |
 
-> Notifications, missions/XP, cloud sync and AI are roadmap items, not shipped
-> features. See [`docs/product/ROADMAP.md`](docs/product/ROADMAP.md).
+> Cloud sync and AI-assisted features are not currently shipped. Remaining work
+> and known limitations are tracked in [`docs/product/ROADMAP.md`](docs/product/ROADMAP.md)
+> and the [verified repository snapshot](docs/agents/CURRENT_STATE.md).
 
 ## Tech stack
 
@@ -73,8 +76,8 @@ The product follows a few non-negotiable principles:
 | Platform | Android (primary) with MethodChannel + RemoteViews widgets; Flutter web/PWA; Windows desktop runner included |
 
 No code generation is required: the Drift schema and migrations live in
-`lib/core/database/app_database.dart`, currently at schema **v6**. Backups use
-format **v6** and can import v3–v5.
+`lib/core/database/app_database.dart`, currently at schema **v8**. Backups use
+format **v8** and include in-memory compatibility upgrades for v3–v7 exports.
 
 ## Requirements
 
@@ -279,9 +282,12 @@ flutter test
 flutter build apk --debug
 ```
 
-CI runs dependency resolution, formatting, static analysis, the test suite and an
-Android debug build (`.github/workflows/flutter-validation.yml`). Analyze must
-have **no errors or warnings**; pre-existing infos are non-blocking.
+CI runs dependency resolution, a non-mutating Dart format check on changed
+Dart files, static analysis, the test suite and an Android debug build
+(`.github/workflows/flutter-validation.yml`). Existing formatting debt is
+addressed incrementally instead of rewriting unrelated source files in CI.
+Analyze must have **no errors or warnings**; informational diagnostics are
+non-blocking. The workflow badge above shows the latest status for `main`.
 
 Schema changes require forward, non-destructive migrations plus tests for old
 schemas, rows, constraints and backup compatibility. Widget changes require a
