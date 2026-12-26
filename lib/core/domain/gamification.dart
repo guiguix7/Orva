@@ -26,6 +26,8 @@ abstract final class Gamification {
     'obligation': XpRule(sourceType: 'obligation', points: 10, dailyCap: 1),
     'goal': XpRule(sourceType: 'goal', points: 50, dailyCap: null),
     'daily_goal': XpRule(sourceType: 'daily_goal', points: 10, dailyCap: 1),
+    // Mission rewards are defined per mission (5–100 XP), not by this rule.
+    'mission': XpRule(sourceType: 'mission', points: 0, dailyCap: null),
   };
 
   static const Map<String, String> sourceLabels = {
@@ -37,6 +39,7 @@ abstract final class Gamification {
     'obligation': 'Obrigação',
     'goal': 'Meta concluída',
     'daily_goal': 'Meta diária',
+    'mission': 'Missão concluída',
   };
 
   /// Deterministic source priority used when several actions compete for the
@@ -50,7 +53,37 @@ abstract final class Gamification {
     'obligation': 5,
     'goal': 6,
     'daily_goal': 7,
+    'mission': 8,
   };
+
+  /// Streak milestones shown in Minha jornada and celebrated once each.
+  static const List<int> streakMilestones = [3, 7, 14, 30, 60, 100, 365];
+
+  static int? nextStreakMilestone(int streak) {
+    for (final milestone in streakMilestones) {
+      if (milestone > streak) return milestone;
+    }
+    return null;
+  }
+
+  /// Highest milestone already reached by the longest streak that has not yet
+  /// been celebrated, or null when everything reached was seen.
+  static int? pendingStreakMilestone(
+    int longestStreak,
+    Set<int> seen,
+  ) {
+    int? pending;
+    for (final milestone in streakMilestones) {
+      if (milestone <= longestStreak && !seen.contains(milestone)) {
+        pending = milestone;
+      }
+    }
+    return pending;
+  }
+
+  static String milestoneLabel(int days) => days == 1
+      ? '1 dia'
+      : '$days dias';
 
   static XpRule? ruleFor(String sourceType) => xpRules[sourceType];
 
@@ -199,6 +232,24 @@ abstract final class Gamification {
       threshold: 10,
     ),
     UnlockableItem(
+      key: 'icon:chama',
+      kind: UnlockKind.icon,
+      id: 'chama',
+      label: 'Ícone Chama',
+      description: 'Ícone alternativo do app com a Chama.',
+      requirement: UnlockRequirement.level,
+      threshold: 15,
+    ),
+    UnlockableItem(
+      key: 'icon:sol',
+      kind: UnlockKind.icon,
+      id: 'sol',
+      label: 'Ícone Sol',
+      description: 'Ícone alternativo dourado do app.',
+      requirement: UnlockRequirement.streak,
+      threshold: 100,
+    ),
+    UnlockableItem(
       key: 'title:direcao_firme',
       kind: UnlockKind.title,
       id: 'direcao_firme',
@@ -342,6 +393,24 @@ abstract final class Gamification {
     return null;
   }
 
+  static UnlockableItem? iconItemForId(String? iconId) {
+    if (iconId == null) return null;
+    for (final item in catalog) {
+      if (item.kind == UnlockKind.icon && item.id == iconId) return item;
+    }
+    return null;
+  }
+
+  static const String freeIconId = 'classico';
+
+  static bool isFreeIcon(String id) => id == freeIconId;
+
+  static const Map<String, String> appIconLabels = {
+    'classico': 'Clássico',
+    'chama': 'Ícone Chama',
+    'sol': 'Ícone Sol',
+  };
+
   static bool isFreePalette(String id) => const {
     'esmeralda',
     'terracota',
@@ -376,7 +445,7 @@ class XpRule {
   final int? dailyCap;
 }
 
-enum UnlockKind { palette, title, heroStyle, celebrationStyle, badge }
+enum UnlockKind { palette, title, heroStyle, celebrationStyle, badge, icon }
 
 enum UnlockRequirement { level, streak, firstGoal }
 
@@ -554,6 +623,10 @@ class GamificationState {
     required this.celebrationStyleId,
     required this.startedAt,
     required this.pausedUntil,
+    required this.appIconId,
+    required this.pendingMilestone,
+    required this.reminderEnabled,
+    required this.reminderMinute,
   });
 
   final int totalXp;
@@ -581,6 +654,12 @@ class GamificationState {
   final String celebrationStyleId;
   final String startedAt;
   final String? pausedUntil;
+  final String appIconId;
+
+  /// Highest reached streak milestone not yet celebrated, if any.
+  final int? pendingMilestone;
+  final bool reminderEnabled;
+  final int reminderMinute;
 
   bool get todayGoalMet => todayActions >= dailyGoal;
   bool hasUnlock(String key) => unlockedKeys.contains(key);

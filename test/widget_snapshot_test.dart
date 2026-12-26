@@ -66,7 +66,10 @@ void main() {
     _ => 0xB9B4AC,
   };
 
-  WidgetSnapshot populated({bool locked = false}) {
+  WidgetSnapshot populated({
+    bool locked = false,
+    WidgetProgression? progression,
+  }) {
     final now = DateTime(2026, 11, 16, 19, 45);
     final report = buildHabitReport(
       habits: const [
@@ -151,6 +154,7 @@ void main() {
       betoName: 'Beto',
       alfredoName: 'Alfredo',
       categoryColor: categoryColor,
+      progression: progression,
     );
   }
 
@@ -343,6 +347,29 @@ void main() {
     expect(snapshot.routine.segments.where((s) => !s.isExecuted).length, 3);
     expect(snapshot.routine.segments.where((s) => s.isExecuted).length, 1);
     expect(snapshot.routine.segments.last.startMinute, 14 * 60);
+  });
+
+  test('optional progression chip is carried only in unlocked snapshots', () {
+    const progression = WidgetProgression(
+      chamaDays: 3,
+      level: 2,
+      active: true,
+      paused: false,
+      label: 'Chama · 3 dias · Nível 2',
+    );
+    final snapshot = populated(progression: progression);
+    final json = snapshot.toJson();
+    expect(json['schemaVersion'], widgetSnapshotSchemaVersion);
+    expect((json['progression'] as Map)['label'], 'Chama · 3 dias · Nível 2');
+    expect((json['progression'] as Map)['chamaDays'], 3);
+    expect((json['progression'] as Map)['level'], 2);
+
+    final locked = populated(locked: true, progression: progression);
+    expect(locked.progression, isNull);
+    expect(locked.toJson()['progression'], isNull);
+
+    final without = populated();
+    expect(without.toJson()['progression'], isNull);
   });
 
   test('locked snapshot contains no user content', () {

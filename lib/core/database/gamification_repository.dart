@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../domain/gamification.dart';
+import 'missions_repository.dart';
 import 'orva_repository.dart';
 
 const _startedKey = 'gamification_started_at';
@@ -13,6 +14,11 @@ const _pauseUntilKey = 'gamification_paused_until';
 const _titleKey = 'gamification_title';
 const _heroStyleKey = 'gamification_hero_style';
 const _celebrationKey = 'gamification_celebration';
+const _milestonesSeenKey = 'gamification_milestones_seen';
+const _appIconKey = 'gamification_app_icon';
+const _reminderEnabledKey = 'gamification_reminder_enabled';
+const _reminderMinuteKey = 'gamification_reminder_minute';
+const defaultReminderMinute = 9 * 60;
 
 final _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
@@ -21,11 +27,15 @@ class _SourceEvent {
     required this.sourceType,
     required this.sourceId,
     required this.date,
+    this.points,
   });
 
   final String sourceType;
   final String sourceId;
   final String date;
+
+  /// Overrides the catalog points (used by missions with per-mission rewards).
+  final int? points;
 
   String get key => '$sourceType|$sourceId';
 }
@@ -88,11 +98,34 @@ extension GamificationRepository on OrvaRepository {
         await setSetting(key, value);
       }
 
+      // 0. Create/update the current mission occurrences before scoring XP so a
+      // newly completed mission is awarded in the same reconciliation.
+      final missionCompletions = await prepareMissionCompletions(
+        todayKey: todayKey,
+      );
+
       // 1. Collect authoritative eligible sources by their local evidence date.
       final events = await _sourceEvents(
         startedAt: startKey,
         todayKey: todayKey,
       );
+      for (final row in missionCompletions) {
+        final date = row['completed_date'] as String?;
+        if (date == null ||
+            !_datePattern.hasMatch(date) ||
+            date.compareTo(startKey) < 0 ||
+            date.compareTo(todayKey) > 0) {
+          continue;
+        }
+        events.add(
+          _SourceEvent(
+            sourceType: 'mission',
+            sourceId: row['id'] as String,
+            date: date,
+            points: (row['reward_xp_snapshot'] as num).toInt(),
+          ),
+        );
+      }
       final eligibleByKey = <String, _SourceEvent>{
         for (final event in events) event.key: event,
       };
@@ -204,7 +237,7 @@ extension GamificationRepository on OrvaRepository {
       bool canAward(String sourceType, String date, int points) {
         final rule = Gamification.ruleFor(sourceType);
         if (rule == null) return false;
-        if (sourceType == 'goal') return true;
+        if (sourceType == 'goal' || sourceType == 'mission') return true;
         final cap = rule.dailyCap;
         if (cap != null) {
           final count = activeAwards
@@ -219,7 +252,9 @@ extension GamificationRepository on OrvaRepository {
         final dayXp = activeAwards
             .where(
               (row) =>
-                  row['source_date'] == date && row['source_type'] != 'goal',
+                  row['source_date'] == date &&
+                  row['source_type'] != 'goal' &&
+                  row['source_type'] != 'mission',
             )
             .fold<int>(0, (sum, row) => sum + (row['points'] as num).toInt());
         return dayXp + points <= Gamification.repeatableDailyXpCap;
@@ -238,19 +273,23 @@ extension GamificationRepository on OrvaRepository {
       for (final event in candidates) {
         final rule = Gamification.ruleFor(event.sourceType);
         if (rule == null) continue;
-        if (!canAward(event.sourceType, event.date, rule.points)) continue;
+        final points = event.points ?? rule.points;
+        if (points <= 0) continue;
+        if (!canAward(event.sourceType, event.date, points)) continue;
         await insertAward(
           sourceType: event.sourceType,
           sourceId: event.sourceId,
           sourceDate: event.date,
-          points: rule.points,
+          points: points,
         );
       }
 
       int activeActionCount(String date) => activeAwards
           .where(
             (row) =>
-                row['source_date'] == date && row['source_type'] != 'daily_goal',
+                row['source_date'] == date &&
+                row['source_type'] != 'daily_goal' &&
+                row['source_type'] != 'mission',
           )
           .length;
 
@@ -278,7 +317,10 @@ extension GamificationRepository on OrvaRepository {
 
       final actionsByDate = <String, int>{};
       for (final row in activeAwards) {
-        if (row['source_type'] == 'daily_goal') continue;
+        if (row['source_type'] == 'daily_goal' ||
+            row['source_type'] == 'mission') {
+          continue;
+        }
         final date = row['source_date'] as String;
         actionsByDate[date] = (actionsByDate[date] ?? 0) + 1;
       }
@@ -660,6 +702,7 @@ extension GamificationRepository on OrvaRepository {
     for (final row in ledger) {
       if (row['entry_kind'] != 'award' ||
           row['source_type'] == 'daily_goal' ||
+          row['source_type'] == 'mission' ||
           reversedIds.contains(row['id'])) {
         continue;
       }
@@ -767,6 +810,25 @@ extension GamificationRepository on OrvaRepository {
       );
     }).toList();
 
+    String appIcon = await getSetting(_appIconKey) ?? Gamification.freeIconId;
+    if (!Gamification.isFreeIcon(appIcon)) {
+      final item = Gamification.iconItemForId(appIcon);
+      if (item == null || !unlockedKeys.contains(item.key)) {
+        appIcon = Gamification.freeIconId;
+      }
+    }
+    final seenMilestones = _parseSeenMilestones(
+      await getSetting(_milestonesSeenKey),
+    );
+    final pendingMilestone = Gamification.pendingStreakMilestone(
+      streak.longest,
+      seenMilestones,
+    );
+    final reminderEnabled = (await getSetting(_reminderEnabledKey)) == '1';
+    final reminderMinute = (int.tryParse(await getSetting(_reminderMinuteKey) ?? '') ??
+            defaultReminderMinute)
+        .clamp(0, 1439);
+
     return GamificationState(
       totalXp: totalXp,
       level: level,
@@ -791,6 +853,10 @@ extension GamificationRepository on OrvaRepository {
       celebrationStyleId: celebration,
       startedAt: startedAt,
       pausedUntil: pauseActive ? pauseUntil : null,
+      appIconId: appIcon,
+      pendingMilestone: pendingMilestone,
+      reminderEnabled: reminderEnabled,
+      reminderMinute: reminderMinute,
     );
   }
 
@@ -944,6 +1010,76 @@ extension GamificationRepository on OrvaRepository {
       normalized = Gamification.freeCelebrationStyle;
     }
     await setSetting(_celebrationKey, normalized);
+    return loadGamificationState(today: today);
+  }
+
+  Set<int> _parseSeenMilestones(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return <int>{};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List) {
+        return decoded
+            .whereType<num>()
+            .map((value) => value.toInt())
+            .where(Gamification.streakMilestones.contains)
+            .toSet();
+      }
+    } on FormatException {
+      // Ignore a corrupted preference; milestones are shown again once.
+    }
+    return <int>{};
+  }
+
+  /// Marks every reached milestone up to [milestone] as celebrated.
+  Future<GamificationState> markGamificationMilestoneSeen(
+    int milestone, {
+    DateTime? today,
+  }) async {
+    final seen = _parseSeenMilestones(await getSetting(_milestonesSeenKey))
+      ..addAll(
+        Gamification.streakMilestones.where((value) => value <= milestone),
+      );
+    final sorted = seen.toList()..sort();
+    await setSetting(_milestonesSeenKey, jsonEncode(sorted));
+    return loadGamificationState(today: today);
+  }
+
+  Future<GamificationState> setGamificationAppIcon(
+    String iconId, {
+    DateTime? today,
+  }) async {
+    final state = await loadGamificationState(today: today);
+    var normalized = iconId;
+    if (!Gamification.isFreeIcon(normalized)) {
+      final item = Gamification.iconItemForId(normalized);
+      if (item == null ||
+          item.kind != UnlockKind.icon ||
+          !state.unlockedKeys.contains(item.key)) {
+        throw ArgumentError('Este ícone ainda não foi desbloqueado.');
+      }
+    } else {
+      normalized = Gamification.freeIconId;
+    }
+    await setSetting(_appIconKey, normalized);
+    return loadGamificationState(today: today);
+  }
+
+  Future<GamificationState> setGamificationReminderEnabled(
+    bool enabled, {
+    DateTime? today,
+  }) async {
+    await setSetting(_reminderEnabledKey, enabled ? '1' : '0');
+    return loadGamificationState(today: today);
+  }
+
+  Future<GamificationState> setGamificationReminderMinute(
+    int minute, {
+    DateTime? today,
+  }) async {
+    if (minute < 0 || minute > 1439) {
+      throw ArgumentError('Escolha um horário válido para o lembrete.');
+    }
+    await setSetting(_reminderMinuteKey, minute.toString());
     return loadGamificationState(today: today);
   }
 

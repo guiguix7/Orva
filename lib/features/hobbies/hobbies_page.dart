@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/database/orva_repository.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
+import '../journey/gamification_feedback.dart';
 
 class HobbiesPage extends ConsumerStatefulWidget {
   const HobbiesPage({super.key});
@@ -158,7 +159,7 @@ Future<bool?> showHobbySessionEditor(BuildContext context, WidgetRef ref, Map<St
     const SizedBox(height: 12),
     OutlinedButton.icon(onPressed: () async { final d = await showDatePicker(context: context, initialDate: date, firstDate: DateTime(2000), lastDate: DateTime(2100)); if (d != null) setState(() => date = d); }, icon: const Icon(Icons.calendar_today_outlined), label: Text(DateFormat('dd/MM/yyyy').format(date))),
     const SizedBox(height: 12), TextFormField(controller: note, decoration: const InputDecoration(labelText: 'Observação opcional'), maxLines: 2),
-  ]))), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')), FilledButton(onPressed: () async { if (!key.currentState!.validate()) return; try { await repo.addHobbySession(id: session?['id'] as String?, hobbyId: hobby['id'] as String, sessionDate: repo.dateKey(date), durationMinutes: int.parse(duration.text), note: note.text); if (dialogContext.mounted) Navigator.pop(dialogContext, true); } catch (error) { if (dialogContext.mounted) showOrvaError(dialogContext, error); } }, child: Text(session == null ? 'Salvar sessão' : 'Atualizar sessão'))])));
+  ]))), actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')), FilledButton(onPressed: () async { if (!key.currentState!.validate()) return; try { await runGamificationAction(dialogContext, ref, () async { await repo.addHobbySession(id: session?['id'] as String?, hobbyId: hobby['id'] as String, sessionDate: repo.dateKey(date), durationMinutes: int.parse(duration.text), note: note.text); }); if (dialogContext.mounted) Navigator.pop(dialogContext, true); } catch (error) { if (dialogContext.mounted) showOrvaError(dialogContext, error); } }, child: Text(session == null ? 'Salvar sessão' : 'Atualizar sessão'))])));
   duration.dispose(); note.dispose();
   return result;
 }

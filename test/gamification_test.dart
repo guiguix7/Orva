@@ -528,7 +528,7 @@ void main() {
       await repository.setGamificationHeroStyle('classico', today: tuesday);
     });
 
-    test('backup v7 round-trips progression and v6 backups upgrade with empty tables', () async {
+    test('backup round-trips progression and v6 backups upgrade with empty tables', () async {
       await repository.loadGamificationState(today: monday);
       await addExecution(monday);
       await repository.saveGoal(title: 'Meta backup');
@@ -542,7 +542,7 @@ void main() {
       expect(before.unlockedKeys, contains('badge:primeira_meta'));
       final backup = await repository.exportBackup();
       expect(backup['version'], OrvaRepository.backupVersion);
-      expect(backup['version'], 7);
+      expect(backup['version'], 8);
       final data = backup['data'] as Map<String, Object?>;
       expect((data['xp_ledger'] as List), isNotEmpty);
       expect((data['gamification_unlocks'] as List), isNotEmpty);
@@ -567,6 +567,8 @@ void main() {
           'gamification_days',
           'gamification_shield_events',
           'gamification_unlocks',
+          'missions',
+          'mission_occurrences',
         ]) {
           legacyData.remove(table);
         }
@@ -612,6 +614,8 @@ void main() {
         await first.customStatement('DROP TABLE gamification_shield_events');
         await first.customStatement('DROP TABLE gamification_days');
         await first.customStatement('DROP TABLE xp_ledger');
+        await first.customStatement('DROP TABLE mission_occurrences');
+        await first.customStatement('DROP TABLE missions');
         await first.customStatement('PRAGMA user_version = 6');
         await first.close();
 
@@ -668,6 +672,7 @@ void main() {
 
     await tester.scrollUntilVisible(find.text('Desbloqueios'), 300);
     expect(find.text('Desbloqueios'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('Paleta Aurora'), 300);
     expect(find.textContaining('Paleta Aurora'), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
   });

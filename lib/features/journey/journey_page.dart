@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,6 +7,10 @@ import '../../core/database/gamification_repository.dart';
 import '../../core/database/orva_repository.dart';
 import '../../core/domain/gamification.dart';
 import '../../core/logging/orva_diagnostics.dart';
+import '../../core/platform/app_icon_bridge.dart';
+import '../../core/platform/reminder_bridge.dart';
+import '../../core/platform/reminder_service.dart';
+import '../../core/platform/widget_sync.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
 
@@ -31,6 +37,7 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
   bool _loading = true;
   bool _busy = false;
   String? _error;
+  bool _widgetShowChama = false;
 
   @override
   void initState() {
@@ -40,13 +47,17 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
 
   Future<void> _load() async {
     try {
-      final state = await ref.read(repositoryProvider).loadGamificationState();
+      final repository = ref.read(repositoryProvider);
+      final state = await repository.loadGamificationState();
+      final widgetChip = await repository.getSetting('widget_show_chama');
       if (!mounted) return;
       setState(() {
         _state = state;
+        _widgetShowChama = widgetChip == '1';
         _loading = false;
         _error = null;
       });
+      unawaited(OrvaReminderService.sync(repo: repository, state: state));
     } catch (error, stackTrace) {
       OrvaDiagnostics.instance.recordException(
         error,
@@ -96,6 +107,122 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
       if (!mounted) return;
       setState(() => _busy = false);
       showOrvaMessage(context, 'Paleta aplicada. Ela aparece em todo o app.');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showOrvaError(context, error);
+    }
+  }
+
+  Future<void> _toggleReminder(bool enabled) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      if (enabled) {
+        final granted = OrvaReminderBridge.isSupported
+            ? await OrvaReminderBridge.requestPermission()
+            : false;
+        if (!granted) {
+          if (!mounted) return;
+          setState(() => _busy = false);
+          showOrvaMessage(
+            context,
+            OrvaReminderBridge.isSupported
+                ? 'Permissão de notificações não concedida. O lembrete continua desligado.'
+                : 'Lembretes locais estão disponíveis no Android.',
+          );
+          return;
+        }
+      }
+      final repository = ref.read(repositoryProvider);
+      final state = await repository.setGamificationReminderEnabled(enabled);
+      await OrvaReminderService.sync(repo: repository, state: state);
+      if (!mounted) return;
+      setState(() {
+        _state = state;
+        _busy = false;
+      });
+      showOrvaMessage(
+        context,
+        enabled
+            ? 'Lembrete opcional ativado.'
+            : 'Lembrete desativado.',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showOrvaError(context, error);
+    }
+  }
+
+  Future<void> _pickReminderTime() async {
+    final state = _state;
+    if (state == null) return;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: state.reminderMinute ~/ 60,
+        minute: state.reminderMinute % 60,
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final minute = picked.hour * 60 + picked.minute;
+    try {
+      final repository = ref.read(repositoryProvider);
+      final updated = await repository.setGamificationReminderMinute(minute);
+      await OrvaReminderService.sync(repo: repository, state: updated);
+      if (!mounted) return;
+      setState(() => _state = updated);
+      showOrvaMessage(context, 'Horário do lembrete atualizado.');
+    } catch (error) {
+      if (mounted) showOrvaError(context, error);
+    }
+  }
+
+  Future<void> _toggleWidgetChip(bool enabled) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(repositoryProvider).setSetting(
+        'widget_show_chama',
+        enabled ? '1' : '0',
+      );
+      if (!mounted) return;
+      setState(() {
+        _widgetShowChama = enabled;
+        _busy = false;
+      });
+      unawaited(WidgetSyncService(ref).refresh());
+      showOrvaMessage(
+        context,
+        enabled
+            ? 'Chip da Chama ativado nos widgets.'
+            : 'Chip da Chama desativado nos widgets.',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      showOrvaError(context, error);
+    }
+  }
+
+  Future<void> _selectAppIcon(String iconId, {String? successMessage}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final state = await ref.read(repositoryProvider).setGamificationAppIcon(iconId);
+      final applied = await OrvaAppIconBridge.apply(state.appIconId);
+      if (!mounted) return;
+      setState(() {
+        _state = state;
+        _busy = false;
+      });
+      showOrvaMessage(
+        context,
+        applied
+            ? (successMessage ?? 'Ícone do app atualizado.')
+            : 'Preferência salva. O ícone muda em builds Android.',
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -363,6 +490,13 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
             'Maior sequência: ${state.longestStreak == 1 ? '1 dia' : '${state.longestStreak} dias'}',
             style: Theme.of(context).textTheme.bodySmall,
           ),
+          const SizedBox(height: 2),
+          Text(
+            Gamification.nextStreakMilestone(state.longestStreak) == null
+                ? 'Você passou por todos os marcos da Chama.'
+                : 'Próximo marco: ${Gamification.milestoneLabel(Gamification.nextStreakMilestone(state.longestStreak)!)} de Chama',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           const SizedBox(height: 14),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -611,7 +745,9 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
                           ),
                         ),
                         Text(
-                          '${rule.points} XP${rule.dailyCap == null ? ' · uma vez' : rule.dailyCap == 1 ? ' · 1/dia' : ' · até ${rule.dailyCap}/dia'}',
+                          rule.sourceType == 'mission'
+                              ? '5 a 100 XP · definido na missão'
+                              : '${rule.points} XP${rule.dailyCap == null ? ' · uma vez' : rule.dailyCap == 1 ? ' · 1/dia' : ' · até ${rule.dailyCap}/dia'}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -791,10 +927,52 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
               child: Text(paused ? 'Retomar' : 'Pausar'),
             ),
           ),
+          const Divider(height: 20),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.notifications_none_rounded, size: 20),
+            title: const Text('Lembrete opcional'),
+            subtitle: Text(
+              state.reminderEnabled
+                  ? 'Um aviso gentil às ${_clockLabel(state.reminderMinute)}, sem dados do seu dia.'
+                  : 'Desligado. Um aviso gentil, sem culpa e sem dados sensíveis.',
+            ),
+            trailing: Switch(
+              value: state.reminderEnabled,
+              onChanged: _busy ? null : _toggleReminder,
+            ),
+          ),
+          if (state.reminderEnabled)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: const Icon(Icons.schedule_outlined, size: 20),
+              title: const Text('Horário do lembrete'),
+              subtitle: Text(_clockLabel(state.reminderMinute)),
+              trailing: TextButton(
+                onPressed: _busy ? null : _pickReminderTime,
+                child: const Text('Alterar'),
+              ),
+            ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.widgets_outlined, size: 20),
+            title: const Text('Chip da Chama nos widgets'),
+            subtitle: const Text(
+              'Mostra Chama e nível no widget Orva Hoje. Nunca aparece com bloqueio ativo.',
+            ),
+            value: _widgetShowChama,
+            onChanged: _busy ? null : _toggleWidgetChip,
+          ),
         ],
         ),
       ),
     );
+  }
+
+  String _clockLabel(int minute) {
+    final safe = minute.clamp(0, 1439);
+    return '${(safe ~/ 60).toString().padLeft(2, '0')}:${(safe % 60).toString().padLeft(2, '0')}';
   }
 
   Widget _unlocksCard(BuildContext context, GamificationState state) {
@@ -809,6 +987,9 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
         .toList();
     final celebrationItems = Gamification.catalog
         .where((item) => item.kind == UnlockKind.celebrationStyle)
+        .toList();
+    final iconItems = Gamification.catalog
+        .where((item) => item.kind == UnlockKind.icon)
         .toList();
     return OrvaSurface(
       child: Column(
@@ -908,6 +1089,27 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
                     .setGamificationCelebrationStyle(item.id),
                 message: 'Estilo de celebração atualizado.',
               ),
+            ),
+          const Divider(height: 24),
+          _sectionLabel(context, 'Ícone do app'),
+          _choiceRow(
+            context,
+            title: Gamification.appIconLabels[Gamification.freeIconId] ?? 'Clássico',
+            description: 'O ícone atual do Orva.',
+            unlocked: true,
+            selected: state.appIconId == Gamification.freeIconId,
+            onUse: () => _selectAppIcon(Gamification.freeIconId),
+          ),
+          for (final item in iconItems)
+            _choiceRow(
+              context,
+              title: item.label,
+              description: state.hasUnlock(item.key)
+                  ? item.description
+                  : Gamification.requirementLabel(item),
+              unlocked: state.hasUnlock(item.key),
+              selected: state.appIconId == item.id,
+              onUse: () => _selectAppIcon(item.id),
             ),
         ],
       ),

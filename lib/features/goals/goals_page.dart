@@ -6,6 +6,7 @@ import '../../core/database/orva_repository.dart';
 import '../../core/domain/orva_calculations.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
+import '../journey/gamification_feedback.dart';
 
 class GoalsPage extends ConsumerStatefulWidget {
   const GoalsPage({super.key});
@@ -94,7 +95,9 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                       onComplete: () async {
                         final current = _goals[index];
                         final next = (current['status'] as String) == 'completed' ? 'active' : 'completed';
-                        await ref.read(repositoryProvider).setGoalStatus(current['id'] as String, next);
+                        await runGamificationAction(context, ref, () async {
+                          await ref.read(repositoryProvider).setGoalStatus(current['id'] as String, next);
+                        });
                         await _load();
                       },
                       onArchive: () => _archive(_goals[index]),

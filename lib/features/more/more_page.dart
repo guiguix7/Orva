@@ -18,6 +18,7 @@ import '../settings/developer_console_page.dart';
 import '../settings/categories_page.dart';
 import '../comparison/comparison_page.dart';
 import '../journey/journey_page.dart';
+import '../missions/missions_page.dart';
 import '../profile/profile_page.dart';
 import '../../core/widgets/orva_widgets.dart';
 
@@ -31,6 +32,8 @@ class MorePage extends StatelessWidget {
     Text('Outras áreas do seu espaço pessoal.', style: Theme.of(context).textTheme.bodyMedium),
     const SizedBox(height: 22),
     _ModuleTile(icon: Icons.local_fire_department_outlined, title: 'Minha jornada', subtitle: 'Chama, XP, níveis, conquistas e desbloqueios cosméticos.', tint: OrvaColors.terracotta, onTap: () => _open(context, const JourneyPage())),
+    const SizedBox(height: 10),
+    _ModuleTile(icon: Icons.flag_circle_outlined, title: 'Missões', subtitle: 'Metas com período, critérios e XP ao concluir.', tint: OrvaColors.mustard, onTap: () => _open(context, const MissionsPage())),
     const SizedBox(height: 10),
     _ModuleTile(icon: Icons.event_repeat_rounded, title: 'Rotina semanal', subtitle: 'Escreva uma vez: blocos fixos que se repetem toda semana.', tint: OrvaColors.primary, onTap: () => _open(context, const WeeklyRoutinePage())),
     const SizedBox(height: 10),
@@ -68,7 +71,7 @@ class MorePage extends StatelessWidget {
     const SizedBox(height: 20),
     OrvaSurface(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.lock_outline_rounded, color: OrvaColors.primary), const SizedBox(width: 10), const Expanded(child: Text('Privado por padrão. As funções essenciais não dependem de uma conta nem de conexão com a internet.'))])),
     const SizedBox(height: 18),
-    Text('O calendário dia/semana/mês já está disponível. Gráficos históricos avançados e missões recorrentes continuam em desenvolvimento.', style: Theme.of(context).textTheme.bodySmall),
+    Text('O calendário dia/semana/mês e as missões recorrentes estão disponíveis. Gráficos históricos avançados continuam em desenvolvimento.', style: Theme.of(context).textTheme.bodySmall),
   ]));
 
   void _open(BuildContext context, Widget page) {

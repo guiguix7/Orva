@@ -8,6 +8,7 @@ import '../../core/database/orva_repository.dart';
 import '../../core/database/obligations_repository.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
+import '../journey/gamification_feedback.dart';
 
 String _obligationTime(int minute) {
   final normalized = minute == 1440 ? 0 : minute;
@@ -296,7 +297,9 @@ class _ObligationsPageState extends ConsumerState<ObligationsPage> {
 
   Future<void> _toggleCompleted(Map<String, Object?> occurrence, bool completed) async {
     try {
-      await ref.read(repositoryProvider).setObligationOccurrenceCompleted(occurrence['id'] as String, completed);
+      await runGamificationAction(context, ref, () async {
+        await ref.read(repositoryProvider).setObligationOccurrenceCompleted(occurrence['id'] as String, completed);
+      });
       await _load();
     } catch (error) { if (mounted) showOrvaError(context, error); }
   }

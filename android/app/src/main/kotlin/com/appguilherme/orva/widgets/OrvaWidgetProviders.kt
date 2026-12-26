@@ -38,6 +38,9 @@ class TodayWidgetProvider : OrvaWidgetProvider() {
         )
         views.visible(R.id.widget_today_time, today.timeLabel.isNotBlank())
         views.visible(R.id.widget_today_detail, today.detail.isNotBlank())
+        val chip = snapshot.progression?.label.orEmpty()
+        views.visible(R.id.widget_today_chama, chip.isNotBlank())
+        if (chip.isNotBlank()) views.text(R.id.widget_today_chama, chip)
     }
 }
 

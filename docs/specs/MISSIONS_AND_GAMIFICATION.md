@@ -1,6 +1,6 @@
 # Feature Specification — Missions, XP, Levels, Achievements, Prestige
 
-Status: PARTIALLY IMPLEMENTED. Chama (streak), XP ledger, levels, daily goal, pause/shields and cosmetic unlockables are implemented in local v3.3.0+8 per `docs/specs/GAMIFICATION_AND_STREAKS.md`. Missions (manual/record-derived occurrences and rewards), full achievements/prestige and mission-to-XP integration remain NOT IMPLEMENTED; existing checklists are still the reusable foundation for missions.
+Status: PARTIALLY IMPLEMENTED. Chama (streak), XP ledger, levels, daily goal, pause/shields and cosmetic unlockables are implemented per `docs/specs/GAMIFICATION_AND_STREAKS.md`. Local v3.4.0+9 adds missions (manual/integrated occurrences, daily/weekly/monthly/yearly periods, archive), mission XP in the shared XP ledger, milestone celebrations, action XP feedback, alternative Android app icons, opt-in reminders and an optional widget Chama chip. Full achievements/prestige remain NOT IMPLEMENTED. See the implementation note at the end of this file.
 
 Priority: missions P1; XP/levels and achievements/prestige P2.
 
@@ -110,3 +110,11 @@ No punishment for rest, illness, schedule changes, or missed sessions. Allow pau
 8. Level formula is centralized and tested.
 9. Achievement criteria are deterministic/auditable.
 10. Pause/rest behavior is non-punitive.
+
+## 10. Implementation note (v3.4.0+9, 2026-12-26)
+
+- `lib/core/domain/missions.dart` and `lib/core/database/missions_repository.dart` implement mission definitions/occurrences with schema v8 (`missions`, `mission_occurrences`, backup v8). Period keys: daily local date, weekly Monday start date, monthly year-month, yearly year. Occurrences store criteria/threshold/reward snapshots.
+- Manual missions complete from the board ("Concluir"/"Reabrir"); integrated missions use typed criteria (`sessions`, `minutes`, `checklist_items`, `habit_quantity`, `active_days`) over study, hobby, execution, checklist and habit sources. Current-period occurrences are created/updated lazily; editing refreshes only open current-period occurrences; archiving stops new occurrences and preserves history.
+- Mission XP uses the existing `xp_ledger` (`source_type='mission'`, per-occurrence reward snapshot 5–100, excluded from the repeatable cap, daily-goal action count and Chama count). Reopening/correction appends a reversal; an occurrence completes at most once because the award key stays consumed after reversal.
+- Deferred extras from the Chama spec: action feedback snackbar, Home milestone celebration + next-milestone display, alternative Android icons Chama/Sol, opt-in reminders and optional widget Chama chip. Details and validation evidence are in `docs/specs/GAMIFICATION_AND_STREAKS.md` section 13 and `docs/agents/CURRENT_STATE.md` section 3.5.
+- Known gaps: integrated old open periods are not retroactively auto-completed; no mission delete (archive preserves history); full achievements/prestige and mission-linked goals/steps are not implemented; reminders have no boot reschedule and are inexact.

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/database/orva_repository.dart';
 import '../../core/database/habits_repository.dart';
 import '../../core/widgets/orva_widgets.dart';
+import '../journey/gamification_feedback.dart';
 
 class HabitsPage extends ConsumerStatefulWidget {
   const HabitsPage({super.key});
@@ -127,7 +128,9 @@ class _HabitsPageState extends ConsumerState<HabitsPage> {
     }
     try {
       final qty = double.tryParse(ctrl.text.trim().replaceAll(',', '.')) ?? 0;
-      await ref.read(repositoryProvider).logHabit(habitId: habit['id'] as String, date: DateTime.now(), quantity: qty);
+      await runGamificationAction(context, ref, () async {
+        await ref.read(repositoryProvider).logHabit(habitId: habit['id'] as String, date: DateTime.now(), quantity: qty);
+      });
       await _load();
     } catch (error) {
       if (mounted) showOrvaError(context, error);

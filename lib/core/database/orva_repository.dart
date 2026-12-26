@@ -865,7 +865,7 @@ final class OrvaRepository {
 
   // Backup format is explicit and versioned. Import callers must confirm data
   // replacement with the user before calling importBackup.
-  static const backupVersion = 7;
+  static const backupVersion = 8;
   static const _legacyBackupTablesV3 = <String>{
     'categories','goals','goal_progress_history','checklists','checklist_items',
     'checklist_occurrences','checklist_occurrence_items','routine_blocks','hobbies',
@@ -911,6 +911,8 @@ final class OrvaRepository {
     'gamification_days',
     'gamification_shield_events',
     'gamification_unlocks',
+    'missions',
+    'mission_occurrences',
     'settings',
   ];
 
@@ -927,6 +929,12 @@ final class OrvaRepository {
     'gamification_days',
     'gamification_shield_events',
     'gamification_unlocks',
+  ];
+
+  /// Tabelas introduzidas no backup v8 (missões e ocorrências).
+  static const _missionTables = <String>[
+    'missions',
+    'mission_occurrences',
   ];
 
   /// Chaves de settings nunca incluídas no backup: PIN e flags de segurança.
@@ -972,6 +980,7 @@ final class OrvaRepository {
         'executions', 'habits', 'habit_logs', 'countdowns',
         'comparison_profiles', 'comparison_traits', 'comparison_checkins',
         'xp_ledger', 'gamification_days', 'gamification_shield_events', 'gamification_unlocks',
+        'missions', 'mission_occurrences',
       });
       if (oldData is! Map<String, dynamic> ||
           oldData.keys.toSet().length != expectedKeys.length ||
@@ -987,11 +996,13 @@ final class OrvaRepository {
               'executions','habits','habit_logs','countdowns',
               'comparison_profiles','comparison_traits','comparison_checkins',
               'xp_ledger','gamification_days','gamification_shield_events','gamification_unlocks',
+              'missions','mission_occurrences',
             ]
           : const [
           'executions', 'habits', 'habit_logs', 'countdowns',
           'comparison_profiles', 'comparison_traits', 'comparison_checkins',
           'xp_ledger', 'gamification_days', 'gamification_shield_events', 'gamification_unlocks',
+          'missions', 'mission_occurrences',
         ];
       for (final table in missingTables) {
         upgradedData[table] = <dynamic>[];
@@ -1008,6 +1019,7 @@ final class OrvaRepository {
       final expectedKeys = _backupTables.toSet().difference({
         ..._comparisonTables,
         ..._gamificationTables,
+        ..._missionTables,
       });
       if (oldData is! Map<String, dynamic> ||
           oldData.keys.toSet().length != expectedKeys.length ||
@@ -1015,7 +1027,11 @@ final class OrvaRepository {
         throw const FormatException('A estrutura do backup v5 é incompatível.');
       }
       final upgradedData = Map<String, dynamic>.from(oldData);
-      for (final table in [..._comparisonTables, ..._gamificationTables]) {
+      for (final table in [
+        ..._comparisonTables,
+        ..._gamificationTables,
+        ..._missionTables,
+      ]) {
         upgradedData[table] = <dynamic>[];
       }
       decoded = <String, dynamic>{
@@ -1027,16 +1043,38 @@ final class OrvaRepository {
     if (decoded['version'] == 6) {
       // v6 predates Chama/XP/unlocks: add their empty tables.
       final oldData = decoded['data'];
-      final expectedKeys = _backupTables.toSet().difference(
-        _gamificationTables.toSet(),
-      );
+      final expectedKeys = _backupTables.toSet().difference({
+        ..._gamificationTables,
+        ..._missionTables,
+      });
       if (oldData is! Map<String, dynamic> ||
           oldData.keys.toSet().length != expectedKeys.length ||
           !oldData.keys.toSet().containsAll(expectedKeys)) {
         throw const FormatException('A estrutura do backup v6 é incompatível.');
       }
       final upgradedData = Map<String, dynamic>.from(oldData);
-      for (final table in _gamificationTables) {
+      for (final table in [..._gamificationTables, ..._missionTables]) {
+        upgradedData[table] = <dynamic>[];
+      }
+      decoded = <String, dynamic>{
+        ...decoded,
+        'version': backupVersion,
+        'data': upgradedData,
+      };
+    }
+    if (decoded['version'] == 7) {
+      // v7 predates missions: add empty mission tables.
+      final oldData = decoded['data'];
+      final expectedKeys = _backupTables.toSet().difference(
+        _missionTables.toSet(),
+      );
+      if (oldData is! Map<String, dynamic> ||
+          oldData.keys.toSet().length != expectedKeys.length ||
+          !oldData.keys.toSet().containsAll(expectedKeys)) {
+        throw const FormatException('A estrutura do backup v7 é incompatível.');
+      }
+      final upgradedData = Map<String, dynamic>.from(oldData);
+      for (final table in _missionTables) {
         upgradedData[table] = <dynamic>[];
       }
       decoded = <String, dynamic>{
@@ -1094,6 +1132,8 @@ final class OrvaRepository {
       'gamification_days': {'local_date','state','acknowledged','updated_at'},
       'gamification_shield_events': {'event_date','position','granted','created_at'},
       'gamification_unlocks': {'unlock_key','unlocked_at','source_type','source_id'},
+      'missions': {'id','title','description','cadence','mode','criteria_type','source_type','source_id','threshold','reward_xp','start_date','end_date','is_archived','created_at','updated_at'},
+      'mission_occurrences': {'id','mission_id','period_key','period_start','period_end','title_snapshot','mode_snapshot','criteria_type_snapshot','source_type_snapshot','source_id_snapshot','threshold_snapshot','reward_xp_snapshot','progress','status','completed_source','completed_at','completed_date','created_at','updated_at'},
       'settings': {'setting_key','setting_value','updated_at'},
     };
 
@@ -1145,6 +1185,7 @@ final class OrvaRepository {
         'executions','habit_logs','habits','countdowns',
         'comparison_checkins','comparison_traits','comparison_profiles',
         'xp_ledger','gamification_days','gamification_shield_events','gamification_unlocks',
+        'mission_occurrences','missions',
       ]) {
         await execute('DELETE FROM $table');
       }

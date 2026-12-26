@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/database/gamification_repository.dart';
 import 'core/database/orva_repository.dart';
 import 'core/logging/orva_diagnostics.dart';
+import 'core/platform/app_icon_bridge.dart';
+import 'core/platform/reminder_service.dart';
 import 'core/platform/widget_bridge.dart';
 import 'core/platform/widget_sync.dart';
 import 'core/theme/orva_theme.dart';
@@ -66,7 +68,7 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
   Future<void> _bootstrapWidgets() async {
     try {
       await ref.read(databaseReadyProvider.future);
-      await ref.read(repositoryProvider).reconcileGamification();
+      await _reconcileProgression();
       await _widgetSync.refresh();
       final route = await OrvaWidgetBridge.consumeInitialRoute();
       if (route != null && mounted) _handleWidgetRoute(route);
@@ -88,7 +90,11 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
 
   Future<void> _reconcileProgression() async {
     try {
-      await ref.read(repositoryProvider).reconcileGamification();
+      final repository = ref.read(repositoryProvider);
+      await repository.reconcileGamification();
+      final state = await repository.loadGamificationState();
+      await OrvaAppIconBridge.apply(state.appIconId);
+      await OrvaReminderService.sync(repo: repository, state: state);
     } catch (error, stackTrace) {
       OrvaDiagnostics.instance.recordException(
         error,

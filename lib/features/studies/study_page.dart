@@ -6,6 +6,7 @@ import '../../core/database/orva_repository.dart';
 import '../../core/database/study_repository.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
+import '../journey/gamification_feedback.dart';
 
 class StudyPage extends ConsumerStatefulWidget {
   const StudyPage({super.key});
@@ -268,16 +269,18 @@ class _StudyPageState extends ConsumerState<StudyPage> {
     );
     if (ok == true && mounted) {
       try {
-        await ref.read(repositoryProvider).saveStudySession(
-          id: session?['id'] as String?,
-          subjectId: subjectId,
-          topicId: topicId.isEmpty ? null : topicId,
-          goalId: goalId.isEmpty ? null : goalId,
-          sessionDate: date,
-          startMinute: minute,
-          durationMinutes: int.parse(duration.text),
-          note: note.text,
-        );
+        await runGamificationAction(context, ref, () async {
+          await ref.read(repositoryProvider).saveStudySession(
+            id: session?['id'] as String?,
+            subjectId: subjectId,
+            topicId: topicId.isEmpty ? null : topicId,
+            goalId: goalId.isEmpty ? null : goalId,
+            sessionDate: date,
+            startMinute: minute,
+            durationMinutes: int.parse(duration.text),
+            note: note.text,
+          );
+        });
         await _load();
       } catch (error) { if (mounted) showOrvaError(context, error); }
     }

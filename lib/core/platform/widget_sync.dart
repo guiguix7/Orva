@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/calendar_repository.dart';
+import '../database/gamification_repository.dart';
 import '../database/comparison_repository.dart';
 import '../database/habits_repository.dart';
 import '../database/orva_repository.dart';
@@ -154,6 +155,23 @@ class WidgetSyncService {
         today: day,
       );
 
+      WidgetProgression? progression;
+      if (await repo.getSetting('widget_show_chama') == '1') {
+        final state = await repo.loadGamificationState(today: now);
+        final days = state.currentStreak;
+        final paused = state.pausedUntil != null;
+        final dayLabel = days == 1 ? '1 dia' : '$days dias';
+        progression = WidgetProgression(
+          chamaDays: days,
+          level: state.level,
+          active: state.todayState == 'active',
+          paused: paused,
+          label: paused
+              ? 'Chama pausada · $dayLabel'
+              : 'Chama · $dayLabel · Nível ${state.level}',
+        );
+      }
+
       final snapshot = buildWidgetSnapshot(
         now: now,
         locked: false,
@@ -175,6 +193,7 @@ class WidgetSyncService {
         // dark surface. Only opaque RGB is carried in the snapshot.
         categoryColor: (category) =>
             OrvaCategoryPalette.onDark(category).toARGB32() & 0xFFFFFF,
+        progression: progression,
       );
       await OrvaWidgetBridge.saveSnapshot(snapshot);
     } catch (error, stackTrace) {

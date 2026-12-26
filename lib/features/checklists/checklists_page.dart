@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../core/database/orva_repository.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
+import '../journey/gamification_feedback.dart';
 
 class ChecklistsPage extends ConsumerStatefulWidget {
   const ChecklistsPage({
@@ -126,7 +127,12 @@ class _ChecklistsPageState extends ConsumerState<ChecklistsPage> {
                           if (accepted && mounted) { await ref.read(repositoryProvider).deleteChecklist(id); await _load(); }
                         },
                         onUseTemplate: () async { await _useTemplate(checklist); },
-                        onToggleItem: (item, checked) async { await ref.read(repositoryProvider).setOccurrenceItemCompleted(item['id'] as String, checked); await _load(); },
+                        onToggleItem: (item, checked) async {
+                          await runGamificationAction(context, ref, () async {
+                            await ref.read(repositoryProvider).setOccurrenceItemCompleted(item['id'] as String, checked);
+                          });
+                          await _load();
+                        },
                       );
                     },
                   ))),

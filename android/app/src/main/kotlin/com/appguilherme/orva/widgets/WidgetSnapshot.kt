@@ -24,6 +24,7 @@ data class WidgetSnapshot(
     val study: Study,
     val agenda: AgendaList,
     val routine: RoutineList,
+    val progression: Progression? = null,
 ) {
     data class Today(
         val phaseLabel: String,
@@ -106,6 +107,14 @@ data class WidgetSnapshot(
 
     data class RoutineLegend(val name: String, val colorValue: Int)
 
+    data class Progression(
+        val chamaDays: Int,
+        val level: Int,
+        val active: Boolean,
+        val paused: Boolean,
+        val label: String,
+    )
+
     data class RoutineList(
         val summary: String = "",
         val items: List<RoutineItem> = emptyList(),
@@ -144,6 +153,11 @@ data class WidgetSnapshot(
                     agenda = json.optJSONObject("agenda")?.toAgendaList() ?: AgendaList("", emptyList()),
                     routine = json.optJSONObject("routine")?.toRoutineList()
                         ?: RoutineList(),
+                    progression = if (json.optBoolean("locked", false)) {
+                        null
+                    } else {
+                        json.optJSONObject("progression")?.toProgression()
+                    },
                 )
             } catch (_: Exception) {
                 null
@@ -231,6 +245,14 @@ data class WidgetSnapshot(
                     isLive = it.optBoolean("isLive", false),
                 )
             },
+        )
+
+        private fun JSONObject.toProgression() = Progression(
+            chamaDays = optInt("chamaDays", 0).coerceAtLeast(0),
+            level = optInt("level", 1).coerceAtLeast(1),
+            active = optBoolean("active", false),
+            paused = optBoolean("paused", false),
+            label = optString("label"),
         )
 
         private fun JSONObject.toRoutineList() = RoutineList(

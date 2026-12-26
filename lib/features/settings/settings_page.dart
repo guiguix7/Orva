@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -9,6 +10,9 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/database/gamification_repository.dart';
 import '../../core/database/orva_repository.dart';
 import '../../core/domain/gamification.dart';
+import '../../core/platform/app_icon_bridge.dart';
+import '../../core/platform/reminder_service.dart';
+import '../../core/platform/widget_sync.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
 import '../security/security_settings_page.dart';
@@ -152,12 +156,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       );
       if (!accepted || !mounted) return;
       setState(() => _busy = true);
-      await ref.read(repositoryProvider).importBackup(decoded);
+      final repo = ref.read(repositoryProvider);
+      await repo.importBackup(decoded);
       ref.invalidate(themeNameProvider);
       ref.invalidate(userNameProvider);
       ref.invalidate(quotesEnabledProvider);
       ref.invalidate(accentPaletteProvider);
       ref.invalidate(databaseReadyProvider);
+      // Re-apply device-level preferences from the imported backup.
+      final restored = await repo.loadGamificationState();
+      await OrvaAppIconBridge.apply(restored.appIconId);
+      await OrvaReminderService.sync(repo: repo, state: restored);
+      unawaited(WidgetSyncService(ref).refresh());
       if (mounted) {
         showOrvaMessage(
           context,
@@ -504,7 +514,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 const SizedBox(height: 26),
                 Text(
-                  'Orva · versão 3.3.0+8',
+                  'Orva · versão 3.4.0+9',
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),

@@ -42,6 +42,7 @@ final class WidgetSnapshot {
     required this.study,
     required this.agenda,
     required this.routine,
+    this.progression,
   });
 
   /// Content-free state for lock screens and first run.
@@ -99,6 +100,7 @@ final class WidgetSnapshot {
   final WidgetStudy study;
   final WidgetAgendaList agenda;
   final WidgetRoutineList routine;
+  final WidgetProgression? progression;
 
   Map<String, Object?> toJson() => {
     'schemaVersion': widgetSnapshotSchemaVersion,
@@ -114,6 +116,33 @@ final class WidgetSnapshot {
     'study': study.toJson(),
     'agenda': agenda.toJson(),
     'routine': routine.toJson(),
+    'progression': progression?.toJson(),
+  };
+}
+
+/// Optional Chama/level chip for the Today widget (opt-in). Never present in
+/// protected/locked snapshots.
+final class WidgetProgression {
+  const WidgetProgression({
+    required this.chamaDays,
+    required this.level,
+    required this.active,
+    required this.paused,
+    required this.label,
+  });
+
+  final int chamaDays;
+  final int level;
+  final bool active;
+  final bool paused;
+  final String label;
+
+  Map<String, Object?> toJson() => {
+    'chamaDays': chamaDays,
+    'level': level,
+    'active': active,
+    'paused': paused,
+    'label': label,
   };
 }
 
@@ -488,6 +517,7 @@ WidgetSnapshot buildWidgetSnapshot({
   required String betoName,
   required String alfredoName,
   int Function(String category)? categoryColor,
+  WidgetProgression? progression,
 }) {
   if (locked) return WidgetSnapshot.protected(now);
   final resolveCategoryColor = categoryColor ?? (_) => _defaultCategoryColor;
@@ -761,6 +791,7 @@ WidgetSnapshot buildWidgetSnapshot({
     study: studySnapshot,
     agenda: agenda,
     routine: routine,
+    progression: progression,
   );
 }
 

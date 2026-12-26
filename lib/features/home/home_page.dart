@@ -29,6 +29,7 @@ import '../executions/executions_page.dart';
 import '../goals/goals_page.dart';
 import '../habits/habits_page.dart';
 import '../hobbies/hobbies_page.dart';
+import '../journey/gamification_feedback.dart';
 import '../journey/journey_page.dart';
 import '../obligations/obligations_page.dart';
 import '../quotes/quotes_data.dart';
@@ -81,6 +82,7 @@ class _HomePageState extends ConsumerState<HomePage> {
   Set<String> _hiddenSections = const {};
   List<HomeQuickAction> _quickActions = defaultHomeQuickActions;
   String? _error;
+  bool _showingMilestoneDialog = false;
 
   static const _sectionLabels = <String, String>{
     'week': 'Resumo da semana',
@@ -236,6 +238,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         _loading = false;
         _error = null;
       });
+      _maybeCelebrateMilestone(values[12] as GamificationState);
     } catch (error, stackTrace) {
       OrvaDiagnostics.instance.recordException(
         error,
@@ -249,6 +252,52 @@ class _HomePageState extends ConsumerState<HomePage> {
         _error = 'Não foi possível carregar o seu dia agora. Seus registros continuam salvos neste aparelho.';
       });
     }
+  }
+
+  void _maybeCelebrateMilestone(GamificationState state) {
+    final milestone = state.pendingMilestone;
+    if (milestone == null || _showingMilestoneDialog || !mounted) return;
+    _showingMilestoneDialog = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) {
+        _showingMilestoneDialog = false;
+        return;
+      }
+      final faisca = state.celebrationStyleId == 'faisca';
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          icon: const Icon(
+            Icons.local_fire_department_rounded,
+            color: OrvaColors.terracotta,
+          ),
+          title: const Text('Marco da Chama'),
+          content: Text(
+            '${Gamification.milestoneLabel(milestone)} de constância. '
+            '${faisca ? 'Sua chama brilha um pouco mais hoje.' : 'Seu ritmo aparece aqui.'} '
+            'Sem pressa: o próximo passo já conta.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Seguir'),
+            ),
+          ],
+        ),
+      );
+      try {
+        final updated = await ref
+            .read(repositoryProvider)
+            .markGamificationMilestoneSeen(milestone);
+        if (!mounted) return;
+        setState(() {
+          _gamification = updated;
+          _showingMilestoneDialog = false;
+        });
+      } catch (_) {
+        if (mounted) _showingMilestoneDialog = false;
+      }
+    });
   }
 
   Set<int> _parseActiveDays(Object? raw) {
@@ -483,9 +532,17 @@ class _HomePageState extends ConsumerState<HomePage> {
     final id = item['id'] as String?;
     if (id == null) return;
     try {
-      await ref
-          .read(repositoryProvider)
-          .setOccurrenceItemCompleted(id, intValue(item['completed']) != 1);
+      await runGamificationAction(
+        context,
+        ref,
+        () async {
+          await ref
+              .read(repositoryProvider)
+              .setOccurrenceItemCompleted(id, intValue(item['completed']) != 1);
+        },
+        today: _now,
+        before: _gamification,
+      );
       await _load();
     } catch (error) {
       if (mounted) showOrvaError(context, error);
@@ -585,9 +642,17 @@ class _HomePageState extends ConsumerState<HomePage> {
       return;
     }
     try {
-      await ref
-          .read(repositoryProvider)
-          .logHabit(habitId: selected.id, date: _now, quantity: quantity);
+      await runGamificationAction(
+        context,
+        ref,
+        () async {
+          await ref
+              .read(repositoryProvider)
+              .logHabit(habitId: selected.id, date: _now, quantity: quantity);
+        },
+        today: _now,
+        before: _gamification,
+      );
       await _load();
     } catch (error) {
       if (mounted) showOrvaError(context, error);
