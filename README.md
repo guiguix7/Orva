@@ -282,11 +282,12 @@ flutter test
 flutter build apk --debug
 ```
 
-CI runs dependency resolution, a non-mutating Dart format check, static analysis,
-the test suite and an Android debug build
-(`.github/workflows/flutter-validation.yml`). Analyze must have **no errors or
-warnings**; informational diagnostics are non-blocking. The workflow badge above
-shows the latest status for `main`.
+CI runs dependency resolution, a non-mutating Dart format check on changed
+Dart files, static analysis, the test suite and an Android debug build
+(`.github/workflows/flutter-validation.yml`). Existing formatting debt is
+addressed incrementally instead of rewriting unrelated source files in CI.
+Analyze must have **no errors or warnings**; informational diagnostics are
+non-blocking. The workflow badge above shows the latest status for `main`.
 
 Schema changes require forward, non-destructive migrations plus tests for old
 schemas, rows, constraints and backup compatibility. Widget changes require a
