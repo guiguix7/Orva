@@ -1,6 +1,11 @@
 # Orva Product Roadmap
 
-This roadmap preserves the product owner's stated urgency. Engineering dependencies can be built earlier when required, but must not silently change feature priority.
+Last reviewed: 2026-12-26.
+
+This roadmap distinguishes shipped capability from unfinished hardening. The
+priority order below preserves the product owner's stated urgency; engineering
+dependencies may be addressed earlier without silently changing product
+priority.
 
 ## Priority definitions
 
@@ -10,83 +15,61 @@ This roadmap preserves the product owner's stated urgency. Engineering dependenc
 - P3 — Not urgent; future modules.
 - P4 — Exploratory future capability.
 
-## Ordered roadmap
+## Delivery status on main
 
-| Priority | Capability | Owner urgency | Direction |
+| Priority | Capability | Current delivery | Remaining work |
 |---|---|---|---|
-| P0 | Beto vs Alfredo comparisons | Extremely urgent | Fixed pair, customizable presentation and trait/rule system |
-| P1 | Android home-screen widgets | Urgent | Android first, iOS later |
-| P1 | Calendar and time blocking | Urgent | Day/week/month over existing schedule records |
-| P1 | Consistency and progress analytics | Very urgent | Evidence-based metrics with explicit formulas |
-| P1 | Recurring missions/checklists | Partially urgent | Manual and record-integrated mission types |
-| P2 | XP and levels | Low urgency | Increasing progression curve; separate from comparison score |
-| P2 | Achievements and prestige | Low urgency | Milestones, titles, long-term recognition |
-| P3 | Vice / unwanted behavior tracking | Not urgent | Private, non-diagnostic, user-defined |
-| P3 | Workout tracking | Not urgent | Exercise sessions, sets/reps/load, history |
-| P3 | Finance tracking | Not urgent | Income, expenses, budgets, goals; highly sensitive |
-| P4 | Ollama integration | Not urgent | Optional local AI with explicit data-access boundaries |
+| P0 | Beto vs Alfredo comparisons | MVP implemented: fixed pair, configurable presentation/traits, manual check-ins and habit/study-derived evidence | Immutable closed-period snapshots and per-trait evidence history |
+| P1 | Android home-screen widgets | Nine widgets implemented over a versioned, sanitized snapshot | Complete populated-state, resize, reboot, lock-state and tap-destination QA for every widget |
+| P1 | Calendar and time blocking | Day/week/month views over routine blocks, obligations, meal plans, executions and optional Google Calendar events | Drag-and-drop move/resize, immutable history and full live OAuth/API verification |
+| P1 | Consistency and progress analytics | Home includes evidence-based daily/weekly summaries and a rolling seven-day activity chart | Metric catalogue, historical weekly/monthly trends, category distribution and period comparison |
+| P1 | Recurring missions/checklists | Manual and record-integrated recurring missions with occurrence history and idempotent XP awards | Reconcile older integrated periods and expand regression coverage around corrections and boundaries |
+| P2 | XP and levels | Local XP ledger, levels, Chama, rest/pause controls, shields, unlockables, badges and action feedback | Full achievements/prestige and boot-time reminder rescheduling |
+| P3 | Vice / unwanted behavior tracking | Not implemented | Keep private, non-diagnostic and user-defined |
+| P3 | Workout tracking | Not implemented | Exercise sessions, sets/reps/load and history |
+| P3 | Finance tracking | Not implemented | Income, expenses, budgets and goals; treat as highly sensitive data |
+| P4 | Ollama integration | Not implemented | Optional local AI with explicit data-access boundaries |
 
 ## Delivery phases
 
 ### Phase 0 — Agent and domain foundation
-Adopt the agent contract/specifications. Audit schema, backup, migration, tests, and CI. Define the shared activity/progress contract. Do not turn this into a generic framework rewrite.
+**Established.** Repository-wide agent instructions, feature specifications, contribution guidance, quality gates and the shared activity/progress contract are present. Continue auditing the actual schema, migrations, backups, tests and CI before each implementation.
 
 ### Phase 1 — Beto vs Alfredo MVP (P0)
-- Fixed built-in character pair.
-- Editable presentation and configurable trait/rule definitions.
-- Evidence from existing Orva records plus optional explicit check-ins.
-- Evaluation period, thresholds, weights, coverage, and explainable result.
-- Historical snapshots/reproducible history.
-- Tests for missing data, corrections, duplicate evidence, and date boundaries.
+**MVP delivered.** The fixed character pair, configurable traits, evidence inputs and weighted comparison exist. Next: immutable period snapshots, reproducible historical results and per-trait evidence history.
 
 ### Phase 2 — Android widgets (P1)
-- Small sanitized widget snapshot contract.
-- Today widget first.
-- App-side refresh triggers and native Android surface.
-- Agenda and progress widgets after Today is stable.
-- Test resize, lifecycle, stale data, privacy, and tap actions on Android.
+**Implemented; QA remains in progress.** Nine native launcher widgets consume the sanitized app snapshot. Finish device checks for resize, reboot, lock mode, stale data, populated states and tap destinations across all widgets.
 
 ### Phase 3 — Calendar and time blocking (P1)
-- Unified projection over routine blocks, obligations, meal plans, and real executions.
-- Day/week/month views.
-- Planned / actual / skipped status.
-- Conflict-aware interactions.
-- Recurrence, exceptions, overnight intervals.
-- Do not duplicate existing routine data.
+**Core views delivered.** Day/week/month views project existing routine, obligation, meal and execution records. Improve drag-and-drop, resize, immutable history and time-zone/date-boundary tests. Google Calendar is optional and must remain opt-in; live OAuth/API configuration still requires external verification.
 
 ### Phase 4 — Consistency and progress analytics (P1)
-- Metric catalogue with numerator, denominator, window, exclusions.
-- Daily/weekly/monthly trends.
-- Planned versus realized time.
-- Goal and mission progress.
-- Heatmap based on eligible opportunities, not app opens.
-- Partial-data and insufficient-data states.
+**Partially delivered.** Home has a rolling seven-day activity view and daily summaries. Define each metric's numerator, denominator, window and exclusions before adding historical charts. Preserve explicit insufficient-data states.
 
 ### Phase 5 — Missions (P1)
-- Manual and record-integrated missions.
-- Daily, weekly, monthly, yearly recurrence.
-- Occurrence generation/history.
-- Idempotent completion.
-- Widget and analytics integration.
+**Core domain delivered.** Manual and record-derived recurring missions, occurrence snapshots and idempotent awards exist. Close the remaining historical-period reconciliation and correction/deletion gaps without duplicating checklist or activity sources.
 
-### Phase 6 — XP, levels, achievements, prestige (P2)
-- Reward ledger or equivalent idempotency.
-- Central progression formula.
-- Achievement criteria and milestone history.
-- Farming resistance, correction/deletion policy, rest flexibility.
+### Phase 6 — XP, levels, achievements and prestige (P2)
+**Core progression delivered.** XP ledger, levels, Chama, rest flexibility, shields, cosmetic unlockables and feedback exist. Continue with full achievements/prestige and reliable reminder rescheduling; never reward plans, app opens or sensitive data.
 
 ### Phase 7 — Future modules (P3/P4)
-Vice, workouts, finance, optional Ollama.
+Vice tracking, workouts, finance and optional Ollama remain future work. Each requires its own product scope, privacy review, data model and acceptance criteria before implementation.
 
 ## Dependencies
 
-- Comparison, missions, XP, analytics, widgets consume common activity records. Shared logic is a technical dependency, not a new product priority.
+- Comparison, missions, XP, analytics and widgets consume common activity records. Shared logic is a technical dependency, not a new product priority.
 - Widgets depend on stable read models and refresh triggers.
-- Calendar depends on correct recurrence, exceptions, date/time calculations.
+- Calendar depends on correct recurrence, exceptions and date/time calculations.
 - Analytics depends on metric definitions and reliable history before chart design.
-- XP depends on deduplicated qualifying actions and reward correction policy.
-- Ollama depends on secure local data access, scopes, and explicit consent.
+- XP depends on deduplicated qualifying actions and a correction policy.
+- Ollama depends on secure local data access, explicit scopes and consent.
 
 ## Scope discipline
 
-Do not implement every phase in one change. Keep each phase independently reviewable and shippable. Lower-priority features may receive only the minimum architecture accommodation required by higher-priority work.
+Do not implement every phase in one change. Keep each phase independently
+reviewable and shippable. Lower-priority features may receive only the minimum
+architecture accommodation needed by higher-priority work.
+
+Every delivery must preserve local-first behavior, data integrity, backup
+compatibility, privacy boundaries and honest reporting of validation evidence.
