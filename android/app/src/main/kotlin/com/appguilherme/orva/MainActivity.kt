@@ -64,7 +64,17 @@ class MainActivity : FlutterFragmentActivity() {
                     if (trigger == null) {
                         result.error("invalid_trigger", "Horário ausente.", null)
                     } else {
-                        OrvaReminderScheduler.schedule(this, trigger)
+                        val minute = call.argument<Number>("minute")?.toInt() ?: 540
+                        val weekdays = call.argument<List<Number>>("activeWeekdays")
+                            ?.map { it.toInt() }
+                        val pausedUntil = call.argument<String>("pausedUntil")
+                        OrvaReminderScheduler.schedule(
+                            this,
+                            trigger,
+                            minute,
+                            weekdays,
+                            pausedUntil,
+                        )
                         result.success(true)
                     }
                 }

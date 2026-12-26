@@ -46,6 +46,22 @@ void main() {
       expect(yearly.key, '2026');
       expect(yearly.start, '2026-01-01');
       expect(yearly.end, '2026-12-31');
+
+      expect(
+        missionPeriodsBetween('daily', '2026-01-05', '2026-01-08'),
+        hasLength(4),
+      );
+      expect(
+        missionPeriodsBetween('weekly', '2026-01-05', '2026-01-20')
+            .map((period) => period.key),
+        ['2026-01-05', '2026-01-12', '2026-01-19'],
+      );
+      expect(
+        missionPeriodsBetween('monthly', '2026-01-15', '2026-03-02')
+            .map((period) => period.key),
+        ['2026-01', '2026-02', '2026-03'],
+      );
+      expect(missionPeriodsBetween('daily', '2026-01-09', '2026-01-08'), isEmpty);
     });
   });
 
@@ -115,6 +131,18 @@ void main() {
           todayActive: false,
         ),
         isNull,
+      );
+      // A pause longer than the old 14-day search window still finds the
+      // first eligible day after the pause.
+      expect(
+        nextReminderDateTime(
+          now: monday,
+          minute: 9 * 60,
+          activeWeekdays: {1, 3, 5},
+          pausedUntil: DateTime(2026, 2, 4), // Wednesday; next active is Friday
+          todayActive: true,
+        ),
+        DateTime(2026, 2, 6, 9, 0),
       );
     });
   });
@@ -344,6 +372,152 @@ void main() {
       expect(awards.single['points'], 15);
       // Habit 10 + daily goal 10 + mission 15.
       expect(state.totalXp, 35);
+    });
+
+    test('old integrated mission periods complete with idempotent XP and corrections', () async {
+      final day1 = DateTime(2026, 1, 5);
+      final day2 = DateTime(2026, 1, 6);
+      final day3 = DateTime(2026, 1, 7);
+      final day4 = DateTime(2026, 1, 8);
+      await repository.loadGamificationState(today: day1);
+      await repository.saveHabit(name: 'Leitura', unit: 'páginas', targetValue: 1);
+      final habit = (await repository.getHabits()).single;
+      final habitId = habit['id'] as String;
+
+      // Mission exists since Jan 5, but today is Jan 6 and nothing was logged
+      // yet: Jan 6 starts open. Old code only reconciled the current period.
+      await repository.saveMission(
+        title: 'Ler todo dia',
+        cadence: MissionCadence.daily,
+        mode: 'integrated',
+        criteriaType: MissionCriteria.habitQuantity,
+        sourceType: MissionCriteria.habit,
+        sourceId: habitId,
+        threshold: 1,
+        rewardXp: 25,
+        startDate: '2026-01-05',
+        today: day2,
+      );
+      final missionId =
+          (await repository.loadMissionBoard(today: day2)).single.missionId;
+      await repository.logHabit(habitId: habitId, date: day2, quantity: 1);
+      await repository.logHabit(habitId: habitId, date: day3, quantity: 1);
+
+      // Opening the app on Jan 8 creates and completes every old eligible day.
+      await repository.loadGamificationState(today: day4);
+      var history = await repository.getMissionOccurrences(missionId);
+      expect(history.map((row) => row['period_key']), [
+        '2026-01-08',
+        '2026-01-07',
+        '2026-01-06',
+        '2026-01-05',
+      ]);
+      final byKey = {
+        for (final row in history) row['period_key'] as String: row,
+      };
+      expect(byKey['2026-01-05']!['status'], 'open');
+      expect(byKey['2026-01-06']!['status'], 'completed');
+      expect(byKey['2026-01-06']!['completed_date'], '2026-01-06');
+      expect(byKey['2026-01-07']!['status'], 'completed');
+      expect(byKey['2026-01-07']!['completed_date'], '2026-01-07');
+      expect(byKey['2026-01-08']!['status'], 'open');
+      var awards = await missionAwards();
+      expect(awards.length, 2);
+      expect(awards.every((row) => row['points'] == 25), isTrue);
+      expect(
+        awards.map((row) => row['source_date']),
+        containsAll(['2026-01-06', '2026-01-07']),
+      );
+      // Re-running reconciliation does not duplicate old completions or XP.
+      await repository.loadGamificationState(today: day4);
+      expect((await missionAwards()).length, 2);
+      expect(
+        (await repository.getMissionOccurrences(missionId)).length,
+        4,
+      );
+
+      // Correcting an old period reopens its occurrence and reverses only its
+      // mission reward, keeping the ledger history.
+      await repository.logHabit(habitId: habitId, date: day2, quantity: 0);
+      await repository.loadGamificationState(today: day4);
+      history = await repository.getMissionOccurrences(missionId);
+      final corrected = {
+        for (final row in history) row['period_key'] as String: row,
+      };
+      expect(corrected['2026-01-06']!['status'], 'open');
+      expect(corrected['2026-01-06']!['completed_date'], isNull);
+      expect(corrected['2026-01-07']!['status'], 'completed');
+      awards = await missionAwards();
+      expect(awards.where((row) => row['entry_kind'] == 'award').length, 2);
+      expect(awards.where((row) => row['entry_kind'] == 'reversal').length, 1);
+    });
+
+    test('ended integrated mission completes periods up to its end date', () async {
+      final day1 = DateTime(2026, 1, 5);
+      final day2 = DateTime(2026, 1, 6);
+      final later = DateTime(2026, 1, 8);
+      await repository.loadGamificationState(today: day1);
+      await repository.saveHabit(name: 'Leitura', unit: 'páginas', targetValue: 1);
+      final habitId = (await repository.getHabits()).single['id'] as String;
+      await repository.saveMission(
+        title: 'Leitura da semana',
+        cadence: MissionCadence.daily,
+        mode: 'integrated',
+        criteriaType: MissionCriteria.habitQuantity,
+        sourceType: MissionCriteria.habit,
+        sourceId: habitId,
+        threshold: 1,
+        rewardXp: 15,
+        startDate: '2026-01-05',
+        endDate: '2026-01-06',
+        today: day1,
+      );
+      final missionId =
+          (await repository.loadMissionBoard(today: day1)).single.missionId;
+      await repository.logHabit(habitId: habitId, date: day1, quantity: 1);
+      await repository.logHabit(habitId: habitId, date: day2, quantity: 1);
+
+      await repository.loadGamificationState(today: later);
+      final history = await repository.getMissionOccurrences(missionId);
+      expect(history.map((row) => row['period_key']), [
+        '2026-01-06',
+        '2026-01-05',
+      ]);
+      expect(history.every((row) => row['status'] == 'completed'), isTrue);
+      expect(history.every((row) => row['completed_source'] == 'integrated'), isTrue);
+      expect((await missionAwards()).length, 2);
+    });
+
+    test('integrated habit active days require reaching the habit target', () async {
+      final day1 = DateTime(2026, 1, 5);
+      final day2 = DateTime(2026, 1, 6);
+      final day3 = DateTime(2026, 1, 7);
+      await repository.loadGamificationState(today: day1);
+      await repository.saveHabit(name: 'Leitura', unit: 'páginas', targetValue: 3);
+      final habitId = (await repository.getHabits()).single['id'] as String;
+      await repository.saveMission(
+        title: 'Dois dias de leitura',
+        cadence: MissionCadence.weekly,
+        mode: 'integrated',
+        criteriaType: MissionCriteria.activeDays,
+        sourceType: MissionCriteria.habit,
+        sourceId: habitId,
+        threshold: 2,
+        rewardXp: 15,
+        startDate: '2026-01-05',
+        today: day1,
+      );
+      await repository.logHabit(habitId: habitId, date: day1, quantity: 1);
+      await repository.logHabit(habitId: habitId, date: day2, quantity: 3);
+      var board = await repository.loadMissionBoard(today: day3);
+      expect(board.single.progress, 1);
+      expect(board.single.completed, isFalse);
+
+      await repository.logHabit(habitId: habitId, date: day1, quantity: 3);
+      board = await repository.loadMissionBoard(today: day3);
+      expect(board.single.progress, 2);
+      expect(board.single.completed, isTrue);
+      expect((await missionAwards()).length, 1);
     });
 
     test('mission reward bounds and integrated validation are enforced', () async {

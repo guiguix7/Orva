@@ -39,7 +39,12 @@ abstract final class OrvaReminderService {
         await OrvaReminderBridge.cancel();
         return;
       }
-      await OrvaReminderBridge.schedule(next);
+      await OrvaReminderBridge.schedule(
+        next,
+        minute: current.reminderMinute,
+        activeWeekdays: current.activeWeekdays,
+        pausedUntil: current.pausedUntil,
+      );
     } catch (error, stackTrace) {
       OrvaDiagnostics.instance.recordException(
         error,

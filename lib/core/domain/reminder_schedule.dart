@@ -13,10 +13,14 @@ DateTime? nextReminderDateTime({
   final pauseDay = pausedUntil == null
       ? null
       : DateTime(pausedUntil.year, pausedUntil.month, pausedUntil.day);
+  // A long pause must not exhaust the search window: start on the first day
+  // after the pause instead of always searching from today.
+  final firstDay = pauseDay != null && pauseDay.isAfter(today)
+      ? DateTime(pauseDay.year, pauseDay.month, pauseDay.day + 1)
+      : today;
   for (var offset = 0; offset < 14; offset++) {
-    final day = DateTime(today.year, today.month, today.day + offset);
+    final day = DateTime(firstDay.year, firstDay.month, firstDay.day + offset);
     if (!activeWeekdays.contains(day.weekday)) continue;
-    if (pauseDay != null && !day.isAfter(pauseDay)) continue;
     final candidate = DateTime(
       day.year,
       day.month,
@@ -24,7 +28,7 @@ DateTime? nextReminderDateTime({
       safeMinute ~/ 60,
       safeMinute % 60,
     );
-    if (offset == 0) {
+    if (day.isAtSameMomentAs(today)) {
       if (todayActive) continue;
       if (!candidate.isAfter(now)) continue;
     }

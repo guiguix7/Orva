@@ -98,10 +98,12 @@ extension GamificationRepository on OrvaRepository {
         await setSetting(key, value);
       }
 
-      // 0. Create/update the current mission occurrences before scoring XP so a
-      // newly completed mission is awarded in the same reconciliation.
+      // 0. Create/update mission occurrences before scoring XP so newly
+      // completed missions (including old integrated periods) are awarded in
+      // the same reconciliation.
       final missionCompletions = await prepareMissionCompletions(
         todayKey: todayKey,
+        startedAt: startKey,
       );
 
       // 1. Collect authoritative eligible sources by their local evidence date.

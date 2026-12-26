@@ -7,6 +7,21 @@ import 'orva_repository.dart';
 
 final _missionDatePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
+String _missionStartKey(Map<String, Object?> mission, String todayKey) {
+  final start = mission['start_date'] as String?;
+  if (start != null && _missionDatePattern.hasMatch(start)) return start;
+  final created = (mission['created_at'] as String?)?.trim() ?? '';
+  if (created.length >= 10) {
+    final key = created.substring(0, 10);
+    // A creation timestamp after "today" only happens with clock changes or
+    // injected test dates; it must not hide the current occurrence.
+    if (_missionDatePattern.hasMatch(key) && key.compareTo(todayKey) <= 0) {
+      return key;
+    }
+  }
+  return todayKey;
+}
+
 Future<List<Map<String, Object?>>> _missionRows(
   OrvaRepository repo,
   String sql, [
@@ -20,119 +35,142 @@ Future<List<Map<String, Object?>>> _missionRows(
 /// Missions: manual or record-derived objectives with stable periods, durable
 /// occurrence snapshots and idempotent XP via the shared ledger.
 extension MissionsRepository on OrvaRepository {
-  /// Runs inside `reconcileGamification`'s transaction. Creates the current
-  /// occurrence at most once per mission/period, recomputes integrated progress
-  /// and returns every completed occurrence for XP evaluation.
+  /// Runs inside `reconcileGamification`'s transaction. Creates stable
+  /// occurrences at most once per mission/period, recomputes integrated
+  /// progress (including old periods since progression started) and returns
+  /// every completed occurrence for XP evaluation.
   Future<List<Map<String, Object?>>> prepareMissionCompletions({
     required String todayKey,
+    required String startedAt,
   }) async {
     final today = Gamification.parseDateKey(todayKey);
-    final missions = await _missionRows(this, 
+    final missions = await _missionRows(this,
       'SELECT * FROM missions WHERE is_archived = 0',
     );
     for (final mission in missions) {
       final id = mission['id'] as String;
-      final startDate = mission['start_date'] as String?;
-      final endDate = mission['end_date'] as String?;
-      if (startDate != null && todayKey.compareTo(startDate) < 0) continue;
-      if (endDate != null && todayKey.compareTo(endDate) > 0) continue;
       final cadence = mission['cadence'] as String;
-      final period = missionPeriodFor(cadence, today);
-      final existing = await _missionRows(this, 
-        'SELECT * FROM mission_occurrences WHERE mission_id = ? AND period_key = ?',
-        [id, period.key],
+      final mode = mission['mode'] as String;
+      final rawStart = mission['start_date'] as String?;
+      final rawEnd = mission['end_date'] as String?;
+      final missionStart = rawStart != null && _missionDatePattern.hasMatch(rawStart)
+          ? rawStart
+          : _missionStartKey(mission, todayKey);
+      // Missions never create history before progression started.
+      final effectiveStart = missionStart.compareTo(startedAt) < 0
+          ? startedAt
+          : missionStart;
+      final missionEnd = rawEnd != null && _missionDatePattern.hasMatch(rawEnd)
+          ? rawEnd
+          : null;
+      final lastAllowed = missionEnd != null &&
+              missionEnd.compareTo(todayKey) < 0
+          ? missionEnd
+          : todayKey;
+      if (effectiveStart.compareTo(todayKey) > 0 ||
+          effectiveStart.compareTo(lastAllowed) > 0) {
+        continue;
+      }
+      final existingRows = await _missionRows(this,
+        'SELECT * FROM mission_occurrences WHERE mission_id = ?',
+        [id],
       );
-      if (existing.isEmpty) {
-        final mode = mission['mode'] as String;
-        final threshold = (mission['threshold'] as num).toDouble();
-        final reward = (mission['reward_xp'] as num).toInt();
-        final criteria = mission['criteria_type'] as String?;
-        final sourceType = mission['source_type'] as String?;
-        final sourceId = mission['source_id'] as String?;
-        var progress = 0.0;
-        var status = 'open';
-        String? completedSource;
-        String? completedAt;
-        String? completedDate;
-        if (mode == 'integrated') {
-          progress = await _missionProgress(
-            criteria: criteria,
-            sourceType: sourceType,
-            sourceId: sourceId,
-            start: period.start,
-            end: period.end,
-          );
-          if (progress >= threshold) {
-            status = 'completed';
-            completedSource = 'integrated';
-            completedAt = timestamp();
-            completedDate = todayKey;
-          }
+      final existingByPeriod = {
+        for (final row in existingRows) row['period_key'] as String: row,
+      };
+      if (mode != 'integrated') {
+        // Manual missions keep one current-period occurrence: completion is a
+        // user action and old manual periods do not auto-complete.
+        if (missionEnd != null && todayKey.compareTo(missionEnd) > 0) {
+          continue;
         }
-        await execute(
-          '''INSERT OR IGNORE INTO mission_occurrences(
-            id, mission_id, period_key, period_start, period_end,
-            title_snapshot, mode_snapshot, criteria_type_snapshot,
-            source_type_snapshot, source_id_snapshot, threshold_snapshot,
-            reward_xp_snapshot, progress, status, completed_source,
-            completed_at, completed_date, created_at, updated_at
-          ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
-          [
-            newId(),
-            id,
-            period.key,
-            period.start,
-            period.end,
-            mission['title'],
-            mode,
-            criteria,
-            sourceType,
-            sourceId,
-            threshold,
-            reward,
-            progress,
-            status,
-            completedSource,
-            completedAt,
-            completedDate,
-            timestamp(),
-            timestamp(),
-          ],
+        final period = missionPeriodFor(cadence, today);
+        if (existingByPeriod.containsKey(period.key)) continue;
+        await _insertMissionOccurrence(
+          mission,
+          period,
+          progress: 0,
+          completed: false,
+          completedDate: null,
         );
-      } else if (mission['mode'] == 'integrated') {
-        final occurrence = existing.first;
-        final criteria = occurrence['criteria_type_snapshot'] as String?;
+        continue;
+      }
+      final periods = missionPeriodsBetween(cadence, effectiveStart, lastAllowed);
+      for (final period in periods) {
+        final existing = existingByPeriod[period.key];
+        final isCurrent = period.start.compareTo(todayKey) <= 0 &&
+            period.end.compareTo(todayKey) >= 0;
+        if (existing == null) {
+          // New occurrences count records from the mission start (clamped to
+          // progression start) and never count future-dated records.
+          final rangeStart = period.start.compareTo(effectiveStart) < 0
+              ? effectiveStart
+              : period.start;
+          final rangeEnd = period.end.compareTo(todayKey) > 0
+              ? todayKey
+              : period.end;
+          final threshold = (mission['threshold'] as num).toDouble();
+          final progress = await _missionProgress(
+            criteria: mission['criteria_type'] as String?,
+            sourceType: mission['source_type'] as String?,
+            sourceId: mission['source_id'] as String?,
+            start: rangeStart,
+            end: rangeEnd,
+          );
+          final completed = progress >= threshold;
+          await _insertMissionOccurrence(
+            mission,
+            period,
+            progress: progress,
+            completed: completed,
+            completedDate: completed
+                ? (isCurrent ? todayKey : period.end)
+                : null,
+          );
+          continue;
+        }
+        // Only integrated snapshots are recalculated; manual history stays.
+        if (existing['mode_snapshot'] != 'integrated') continue;
+        final storedStart = existing['period_start'] as String;
+        final storedEnd = existing['period_end'] as String;
+        final rangeStart = storedStart.compareTo(startedAt) < 0
+            ? startedAt
+            : storedStart;
+        final rangeEnd = storedEnd.compareTo(todayKey) > 0
+            ? todayKey
+            : storedEnd;
         final progress = await _missionProgress(
-          criteria: criteria,
-          sourceType: occurrence['source_type_snapshot'] as String?,
-          sourceId: occurrence['source_id_snapshot'] as String?,
-          start: occurrence['period_start'] as String,
-          end: occurrence['period_end'] as String,
+          criteria: existing['criteria_type_snapshot'] as String?,
+          sourceType: existing['source_type_snapshot'] as String?,
+          sourceId: existing['source_id_snapshot'] as String?,
+          start: rangeStart,
+          end: rangeEnd,
         );
-        final threshold = (occurrence['threshold_snapshot'] as num).toDouble();
-        final wasCompleted = occurrence['status'] == 'completed';
+        final threshold = (existing['threshold_snapshot'] as num).toDouble();
+        final wasCompleted = existing['status'] == 'completed';
         if (progress >= threshold && !wasCompleted) {
+          final completedDate = isCurrent ? todayKey : storedEnd;
           await execute(
             '''UPDATE mission_occurrences
                SET progress = ?, status = 'completed', completed_source = 'integrated',
                    completed_at = ?, completed_date = ?, updated_at = ?
                WHERE id = ?''',
-            [progress, timestamp(), todayKey, timestamp(), occurrence['id']],
+            [progress, timestamp(), completedDate, timestamp(), existing['id']],
           );
         } else if (progress < threshold && wasCompleted) {
-          // Correction policy: current occurrence returns to open and the
-          // reward is reversed by the ledger reconciliation; nothing is erased.
+          // Correction policy: an occurrence returns to open and the reward is
+          // reversed by the ledger reconciliation; nothing is erased.
           await execute(
             '''UPDATE mission_occurrences
                SET progress = ?, status = 'open', completed_source = NULL,
                    completed_at = NULL, completed_date = NULL, updated_at = ?
                WHERE id = ?''',
-            [progress, timestamp(), occurrence['id']],
+            [progress, timestamp(), existing['id']],
           );
-        } else if ((occurrence['progress'] as num?)?.toDouble() != progress) {
+        } else if ((existing['progress'] as num?)?.toDouble() != progress) {
           await execute(
             'UPDATE mission_occurrences SET progress = ?, updated_at = ? WHERE id = ?',
-            [progress, timestamp(), occurrence['id']],
+            [progress, timestamp(), existing['id']],
           );
         }
       }
@@ -144,6 +182,49 @@ extension MissionsRepository on OrvaRepository {
       ORDER BY completed_date, id
     ''');
     return completed.map(Map<String, Object?>.from).toList();
+  }
+
+  Future<void> _insertMissionOccurrence(
+    Map<String, Object?> mission,
+    MissionPeriod period, {
+    required double progress,
+    required bool completed,
+    required String? completedDate,
+  }) async {
+    final mode = mission['mode'] as String;
+    final threshold = (mission['threshold'] as num).toDouble();
+    final reward = (mission['reward_xp'] as num).toInt();
+    final now = timestamp();
+    await execute(
+      '''INSERT OR IGNORE INTO mission_occurrences(
+        id, mission_id, period_key, period_start, period_end,
+        title_snapshot, mode_snapshot, criteria_type_snapshot,
+        source_type_snapshot, source_id_snapshot, threshold_snapshot,
+        reward_xp_snapshot, progress, status, completed_source,
+        completed_at, completed_date, created_at, updated_at
+      ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+      [
+        newId(),
+        mission['id'],
+        period.key,
+        period.start,
+        period.end,
+        mission['title'],
+        mode,
+        mission['criteria_type'],
+        mission['source_type'],
+        mission['source_id'],
+        threshold,
+        reward,
+        progress,
+        completed ? 'completed' : 'open',
+        completed ? 'integrated' : null,
+        completed ? now : null,
+        completedDate,
+        now,
+        now,
+      ],
+    );
   }
 
   Future<double> _missionProgress({
@@ -178,6 +259,25 @@ extension MissionsRepository on OrvaRepository {
           return _num(result, 'total');
         }
         if (sourceType == MissionCriteria.habit) {
+          if (criteria == MissionCriteria.activeDays) {
+            // Eligible habit days require reaching the habit target, matching
+            // the Chama eligibility rule; a partial log is not a full day.
+            final args = <Object?>[start, end];
+            var where = 'hl.log_date >= ? AND hl.log_date <= ? '
+                'AND hl.quantity > 0 '
+                'AND (h.target_value IS NULL OR hl.quantity >= h.target_value)';
+            if (sourceId != null && sourceId.isNotEmpty) {
+              where += ' AND hl.habit_id = ?';
+              args.add(sourceId);
+            }
+            final result = await _missionRows(this,
+              'SELECT COUNT(DISTINCT hl.log_date) AS total '
+              'FROM habit_logs hl JOIN habits h ON h.id = hl.habit_id '
+              'WHERE $where',
+              args,
+            );
+            return _num(result, 'total');
+          }
           final where = StringBuffer(
             'log_date >= ? AND log_date <= ? AND quantity > 0',
           );
@@ -185,13 +285,6 @@ extension MissionsRepository on OrvaRepository {
           if (sourceId != null && sourceId.isNotEmpty) {
             where.write(' AND habit_id = ?');
             args.add(sourceId);
-          }
-          if (criteria == MissionCriteria.activeDays) {
-            final result = await _missionRows(this, 
-              'SELECT COUNT(DISTINCT log_date) AS total FROM habit_logs WHERE $where',
-              args,
-            );
-            return _num(result, 'total');
           }
           if (criteria == MissionCriteria.sessions) {
             final result = await _missionRows(this, 

@@ -61,6 +61,27 @@ MissionPeriod missionPeriodFor(String cadence, DateTime date) {
   }
 }
 
+/// Every stable local period that contains at least one day between
+/// [startKey] and [endKey] (both inclusive), in chronological order.
+List<MissionPeriod> missionPeriodsBetween(
+  String cadence,
+  String startKey,
+  String endKey,
+) {
+  if (endKey.compareTo(startKey) < 0) return const [];
+  final lastDate = Gamification.parseDateKey(endKey);
+  var cursor = Gamification.parseDateKey(startKey);
+  final periods = <MissionPeriod>[];
+  // Safety bound (~54 years of daily periods) against malformed dates.
+  for (var guard = 0; guard < 20000 && !cursor.isAfter(lastDate); guard++) {
+    final period = missionPeriodFor(cadence, cursor);
+    periods.add(period);
+    final next = Gamification.parseDateKey(Gamification.addDays(period.end, 1));
+    cursor = DateTime(next.year, next.month, next.day);
+  }
+  return periods;
+}
+
 /// Typed criteria for integrated missions. No arbitrary SQL is accepted from
 /// users; each type maps to a fixed, auditable query in the repository.
 abstract final class MissionCriteria {

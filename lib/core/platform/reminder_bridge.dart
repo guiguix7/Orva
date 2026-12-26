@@ -33,11 +33,21 @@ abstract final class OrvaReminderBridge {
     }
   }
 
-  static Future<bool> schedule(DateTime when) async {
+  /// Schedules one reminder and stores the schedule policy so the native boot
+  /// receiver can reschedule it without opening Flutter or the database.
+  static Future<bool> schedule(
+    DateTime when, {
+    required int minute,
+    required Set<int> activeWeekdays,
+    String? pausedUntil,
+  }) async {
     if (!isSupported) return false;
     try {
       final result = await _channel.invokeMethod<bool>('schedule', {
         'triggerAtMillis': when.millisecondsSinceEpoch,
+        'minute': minute.clamp(0, 1439),
+        'activeWeekdays': activeWeekdays.toList()..sort(),
+        'pausedUntil': pausedUntil,
       });
       return result ?? false;
     } on PlatformException catch (error) {
