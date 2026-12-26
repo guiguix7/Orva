@@ -213,13 +213,9 @@ void main() {
       expect(state.totalXp, 35); // re-completing cannot farm XP
       expect(state.todayActions, 5);
       final firstAwards = await repository.rows(
-        "SELECT COUNT(*) AS c FROM xp_ledger WHERE source_id=? AND entry_kind='award'",
+        "SELECT COUNT(*) AS c FROM xp_ledger WHERE source_id='$firstId' AND entry_kind='award'",
       );
-      expect((firstAwards.single['c'] as num).toInt(), 0);
-      final firstRows = await repository.rows(
-        "SELECT COUNT(*) AS c FROM xp_ledger WHERE source_id=? AND entry_kind='award'",
-      );
-      expect(firstRows, isNotEmpty);
+      expect((firstAwards.single['c'] as num).toInt(), 1);
     });
 
     test('execution cap is two per day and daily goal is a separate optional bonus', () async {
@@ -655,7 +651,15 @@ void main() {
     expect(find.text('Nível 1'), findsOneWidget);
 
     await tester.scrollUntilVisible(find.text('2 ações'), 200);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('2 ações'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('2 ações'));
+    await tester.pumpAndSettle();
+    final stored = await OrvaRepository(database).loadGamificationState();
+    expect(stored.dailyGoal, 2);
+
+    await tester.fling(find.byType(ListView), const Offset(0, 2000), 3000);
     await tester.pumpAndSettle();
     expect(find.text('Hoje: 0 de 2 ações'), findsOneWidget);
 

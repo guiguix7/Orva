@@ -216,6 +216,8 @@ void main() {
     final before = await repository.getTodayOccurrenceItems(DateTime.now());
     expect(before.single['completed'], 0);
 
+    await tester.ensureVisible(find.byType(Checkbox).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
 

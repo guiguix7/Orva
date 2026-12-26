@@ -1,6 +1,6 @@
 # Feature Specification — Missions, XP, Levels, Achievements, Prestige
 
-Status: SPECIFIED; existing checklists are a reusable foundation, but a complete mission/gamification domain was not established in the 2026-10-30 audit. A concrete proposed v1 design for Chama (streak), XP, levels and cosmetic unlockables is in `docs/specs/GAMIFICATION_AND_STREAKS.md` (PROPOSED, not implemented).
+Status: PARTIALLY IMPLEMENTED. Chama (streak), XP ledger, levels, daily goal, pause/shields and cosmetic unlockables are implemented in local v3.3.0+8 per `docs/specs/GAMIFICATION_AND_STREAKS.md`. Missions (manual/record-derived occurrences and rewards), full achievements/prestige and mission-to-XP integration remain NOT IMPLEMENTED; existing checklists are still the reusable foundation for missions.
 
 Priority: missions P1; XP/levels and achievements/prestige P2.
 

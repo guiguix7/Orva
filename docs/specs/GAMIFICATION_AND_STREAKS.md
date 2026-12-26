@@ -1,6 +1,6 @@
 # Feature Specification — Chama (Streak), XP, Levels and Unlockables
 
-Status: PROPOSED design (2026-12-25). Not implemented. No schema, UI, or tests exist for this feature yet.
+Status: IMPLEMENTED / VALIDATED (core v1, 2026-12-26, local v3.3.0+8). Chama, XP/levels, cosmetic unlockables, pause mode, automatic shields, schema v7, backup v7, "Minha jornada", Home chip and locked palette gating are implemented, covered by tests and checked on the Android debug build/emulator. Phase 2 extras (alternative app icons, opt-in reminders, optional widget chip) and Phase 3 missions integration are NOT IMPLEMENTED; see section 12.
 Related: `docs/specs/MISSIONS_AND_GAMIFICATION.md` (missions, XP, achievements, prestige foundation), `docs/product/PRODUCT_VISION.md`.
 
 ## 1. Product idea
@@ -153,7 +153,7 @@ XP needed to go from L to L + 1: `100 + 50 × (L - 1)`.
 | 10 | 2,700 | 550 |
 | 12 | 3,850 | 650 |
 | 15 | 5,950 | 800 |
-| 20 | 10,350 | 1,050 |
+| 20 | 10,450 | 1,050 |
 | 30 | 23,200 | 1,550 |
 
 At a typical 25–60 XP/day, level 5 arrives in roughly 2–4 weeks and level 10 in roughly 2–4 months. The curve must stay in domain code, not UI constants. Display level, current XP, XP to next level, and an explainable XP history (date, source label, points, adjustment reason); never copy note content into the ledger.
@@ -290,3 +290,29 @@ Domain and data flow:
 - Unlock thresholds and catalog names; new palette names/colors need design + contrast review.
 - Whether retroactive records count toward past dates (this spec: yes, according to the source record's local date; no competition makes this acceptable and avoids punishing honest late logging).
 - Decision to build only Phase 1 first.
+
+## 12. Implementation notes (v3.3.0+8, 2026-12-25)
+
+Implemented files:
+
+- `lib/core/domain/gamification.dart` — pure XP/level policy, source rules and caps, catalog, streak calculation with rest/shielded/paused/missed/pending days, and snapshot DTOs.
+- `lib/core/database/app_database.dart` — schema v7 adds `xp_ledger` (append-only awards/reversals with unique award and reversal indexes), `gamification_days`, `gamification_shield_events` and `gamification_unlocks`.
+- `lib/core/database/gamification_repository.dart` — deterministic, idempotent reconciliation from authoritative records; manual/confirmed/automatic shield use, decline acknowledgement, daily goal, active weekdays, pause start/end, title/hero/celebration/accent validation, and snapshot projection.
+- `lib/core/database/orva_repository.dart` — backup version 7 includes the four new tables and upgrades v3/v4/v5/v6 backups in memory; security settings remain excluded; validation covers the new primary keys.
+- `lib/features/journey/journey_page.dart` — "Minha jornada": Chama card with 7-day strip, recovery card, level/XP card with history, Chama settings, unlockables and achievements; pt-BR copy, light/dark, semantics and no color-only states.
+- `lib/features/home/home_widgets.dart`, `home_page.dart` — compact Home Chama/Nível chip and selectable Seu Dia background styles (Classic unchanged).
+- `lib/core/theme/orva_theme.dart` — four new unlockable palettes (Aurora, Floresta, Grafite, Pêssego); the original five remain free.
+- `lib/features/settings/settings_page.dart`, `lib/features/more/more_page.dart`, `lib/app.dart` — locked palette display/validation, "Minha jornada" entry, app-start and resume reconciliation.
+- `test/gamification_test.dart` — policy, idempotency, caps, thresholds/exclusions, corrections, streak/rest/shield/pause/auto-shield, unlock persistence, backup v7/v6 upgrade, schema v6→v7 migration and JourneyPage widget test. Existing backup and palette tests were updated for v7/nine palettes.
+
+Behavior clarifications versus the proposal:
+
+- Progression starts on the first launch that runs reconciliation (`gamification_started_at` = that local date). Records dated before this date are not retroactively rewarded; records dated on/after it count by their evidence date, including backdated records within that range. Caps and unique keys still prevent duplicate rewards.
+- Rest days and pause windows apply prospectively; past resolved days keep their stored rest/shielded/paused decision. A real action recorded on a rest/paused day still earns XP (and counts as active) so recording is never punished; a day without action in a pause window is `paused` and never a miss.
+- Shield earning is recorded per counted day whose run position is a multiple of 7 (max 2 held); unearned shields at the cap are recorded as not granted and cannot be earned twice for the same day.
+- Reversals negate the original award on its evidence date. Re-completing, re-crossing a threshold or re-adding the same source ID does not re-award. A day capped out can award another eligible source after a reversal frees capacity, preserving the cap.
+- Goal completion uses the goal's `updated_at` local date; reopening reverses the 50 XP but the `badge:primeira_meta` unlock remains permanent once earned.
+- Alternative app icons (`icon:chama` at level 15, `icon:sol` at 100 days) were intentionally left out of the active catalog because no launcher icon switching is implemented yet. Existing five palettes remain free; new locked palettes show requirements in Settings and cannot be saved without the unlock.
+- Pause mode, automatic shield setting and all catalog badges/titles/palettes/hero/celebration styles listed in section 5 (except the two app icons above) are implemented. Missions, mission rewards, opt-in reminders and widget chips remain future work.
+
+Validation evidence (2026-12-26; details in `docs/agents/CURRENT_STATE.md` section 3.4): `flutter test --no-pub` 143 passed; `flutter analyze --no-pub` 0 warnings/errors (18 pre-existing infos); `flutter build apk --debug --no-pub` PASS; API 37 emulator QA confirmed Home Chama chip updating after a completed task, Minha jornada level/XP/streak strip, persisted daily goal, locked palette criteria and blocking message in Settings. Manual shield recovery, pause UI, backup export/import UI and unlocked palette application were not clicked on the emulator (covered by repository/DB tests); alternative icons, reminders, widget chip and missions were not implemented.

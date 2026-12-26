@@ -559,6 +559,10 @@ void main() {
           await first.customStatement('DROP TABLE comparison_checkins');
           await first.customStatement('DROP TABLE comparison_traits');
           await first.customStatement('DROP TABLE comparison_profiles');
+          await first.customStatement('DROP TABLE gamification_unlocks');
+          await first.customStatement('DROP TABLE gamification_shield_events');
+          await first.customStatement('DROP TABLE gamification_days');
+          await first.customStatement('DROP TABLE xp_ledger');
           await first.customStatement('PRAGMA user_version = 5');
           await first.close();
 
