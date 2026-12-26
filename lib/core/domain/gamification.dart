@@ -547,6 +547,7 @@ class GamificationState {
     required this.pendingRecoveryDates,
     required this.canUseShield,
     required this.unlockedKeys,
+    required this.unlockDates,
     required this.history,
     required this.selectedTitleKey,
     required this.heroStyleId,
@@ -571,6 +572,9 @@ class GamificationState {
   final List<String> pendingRecoveryDates;
   final bool canUseShield;
   final Set<String> unlockedKeys;
+
+  /// Permanent unlock key -> local ISO timestamp when it was first earned.
+  final Map<String, String> unlockDates;
   final List<XpHistoryEntry> history;
   final String selectedTitleKey;
   final String heroStyleId;
@@ -580,6 +584,7 @@ class GamificationState {
 
   bool get todayGoalMet => todayActions >= dailyGoal;
   bool hasUnlock(String key) => unlockedKeys.contains(key);
+  String? unlockDateFor(String key) => unlockDates[key];
 
   String get displayTitle {
     final title = Gamification.itemByKey(selectedTitleKey);

@@ -728,6 +728,10 @@ extension GamificationRepository on OrvaRepository {
 
     final unlocks = await rows('SELECT * FROM gamification_unlocks');
     final unlockedKeys = {for (final row in unlocks) row['unlock_key'] as String};
+    final unlockDates = {
+      for (final row in unlocks)
+        row['unlock_key'] as String: row['unlocked_at'] as String,
+    };
 
     String selectedTitle = await getSetting(_titleKey) ?? '';
     final titleItem = Gamification.itemByKey(selectedTitle);
@@ -780,6 +784,7 @@ extension GamificationRepository on OrvaRepository {
       pendingRecoveryDates: pending,
       canUseShield: canUseShield,
       unlockedKeys: unlockedKeys,
+      unlockDates: unlockDates,
       history: history,
       selectedTitleKey: selectedTitle,
       heroStyleId: heroStyle,

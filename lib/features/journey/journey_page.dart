@@ -110,9 +110,10 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
     final result = await showModalBottomSheet<Set<int>>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) => SafeArea(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -179,8 +180,9 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
     final days = await showModalBottomSheet<int>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (sheetContext) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -196,12 +198,14 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
                 style: Theme.of(sheetContext).textTheme.bodySmall,
               ),
               const SizedBox(height: 10),
-              for (final option in const [3, 7, 14, 30])
+              for (final option in const [1, 3, 7, 14, 30])
                 ListTile(
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.pause_circle_outline_rounded),
                   title: Text(
-                    option == 1 ? 'Pausar por 1 dia' : 'Pausar por $option dias',
+                    option == 1
+                        ? 'Pausar por 1 dia'
+                        : 'Pausar por $option dias',
                   ),
                   onTap: () => Navigator.pop(sheetContext, option),
                 ),
@@ -309,7 +313,7 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
 
   Widget _streakCard(BuildContext context, GamificationState state) {
     final days = state.currentStreak;
-    final paused = state.todayState == 'paused';
+    final paused = state.pausedUntil != null;
     final status = paused
         ? 'Chama pausada até ${_shortDate(state.pausedUntil)}. Aproveite o descanso.'
         : switch (state.todayState) {
@@ -943,7 +947,7 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
                         const SizedBox(height: 2),
                         Text(
                           state.hasUnlock(item.key)
-                              ? item.description
+                              ? '${item.description} · Conquistado em ${_shortDate(state.unlockDateFor(item.key))}'
                               : '${item.description} · ${Gamification.requirementLabel(item)}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),

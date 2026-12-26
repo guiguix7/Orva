@@ -182,7 +182,7 @@ class ChamaStatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final days = state.currentStreak;
-    final paused = state.todayState == 'paused';
+    final paused = state.pausedUntil != null;
     final String title;
     final String subtitle;
     if (paused) {
@@ -190,13 +190,13 @@ class ChamaStatusChip extends StatelessWidget {
       subtitle = 'Até ${_shortDate(state.pausedUntil)}. Aproveite o descanso.';
     } else if (days > 0) {
       title = 'Chama · ${days == 1 ? '1 dia' : '$days dias'}';
-      subtitle = switch (state.todayState) {
-        'active' => 'Chama acesa hoje.',
-        'rest' => 'Hoje é dia de descanso.',
-        _ when state.pendingRecoveryDates.isNotEmpty =>
-          'Você tem ${state.pendingRecoveryDates.length == 1 ? '1 dia' : '${state.pendingRecoveryDates.length} dias'} para recuperar.',
-        _ => 'Um passo hoje mantém sua chama.',
-      };
+      subtitle = state.pendingRecoveryDates.isNotEmpty
+          ? 'Você tem ${state.pendingRecoveryDates.length == 1 ? '1 dia' : '${state.pendingRecoveryDates.length} dias'} para recuperar.'
+          : switch (state.todayState) {
+              'active' => 'Chama acesa hoje.',
+              'rest' => 'Hoje é dia de descanso.',
+              _ => 'Um passo hoje mantém sua chama.',
+            };
     } else {
       title = 'Chama';
       subtitle = state.todayState == 'rest'

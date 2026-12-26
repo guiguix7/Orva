@@ -495,6 +495,9 @@ void main() {
         'title:semana_acesa',
         'palette:aurora',
       ]));
+      expect(state.unlockDateFor('badge:tres_dias'), isNotNull);
+      expect(state.unlockDateFor('palette:aurora'), isNotNull);
+      expect(state.unlockDateFor('palette:floresta'), isNull);
 
       // Break the streak: longest and unlocks remain permanent.
       final nextMonday = DateTime(2026, 1, 12);

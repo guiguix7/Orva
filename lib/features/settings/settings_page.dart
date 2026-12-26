@@ -155,6 +155,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       await ref.read(repositoryProvider).importBackup(decoded);
       ref.invalidate(themeNameProvider);
       ref.invalidate(userNameProvider);
+      ref.invalidate(quotesEnabledProvider);
+      ref.invalidate(accentPaletteProvider);
       ref.invalidate(databaseReadyProvider);
       if (mounted) {
         showOrvaMessage(
