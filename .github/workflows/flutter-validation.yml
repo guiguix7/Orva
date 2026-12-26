@@ -39,8 +39,33 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
-      - name: Format Dart sources
-        run: dart format .
+      - name: Check formatting for changed Dart files
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          EVENT_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base_sha="$PR_BASE_SHA"
+          else
+            base_sha="$EVENT_BEFORE"
+          fi
+
+          if [[ -z "$base_sha" || "$base_sha" == "0000000000000000000000000000000000000000" ]]; then
+            mapfile -d '' dart_files < <(git ls-files -z '*.dart')
+          else
+            git fetch --no-tags --depth=1 origin "$base_sha"
+            mapfile -d '' dart_files < <(git diff --name-only -z "$base_sha" "$EVENT_SHA" -- '*.dart')
+          fi
+
+          if (( ${#dart_files[@]} == 0 )); then
+            echo "No Dart files changed; formatting check skipped."
+            exit 0
+          fi
+
+          dart format --output=none --set-exit-if-changed "${dart_files[@]}"
 
       - name: Static analysis
         shell: bash
