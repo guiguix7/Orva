@@ -13,7 +13,7 @@ Audit baseline: main at commit `6019031` (full SHA `601903141a099ba8e18c58809f4d
 - Pure domain calculations: lib/core/domain/.
 - Feature UI: lib/features/.
 - CI: .github/workflows/flutter-validation.yml.
-- CI executes dependency resolution, formatting, static analysis, Flutter tests, and Android debug APK build.
+- CI executes dependency resolution, strict formatting checks for Dart files changed by a push/PR, static analysis, Flutter tests, and Android debug APK build. The full-tree formatter check on 2026-12-26 identified 57 existing Dart files needing formatting; that legacy debt is intentionally not mass-rewritten as part of repository-documentation work.
 - Actions workflow pins Flutter 3.50.0 and the Android project uses AGP 9.1.1. Latest observed GitHub Actions run for main: workflow run `52018467829`, commit `601903141a099ba8e18c58809f4d8a552d6191f7`, completed successfully on 2026-12-26. This verifies the hosted dependency-resolution, formatting, analysis, test and Android debug-build workflow; it does not replace physical-device, production OAuth or release-signing validation.
 - README describes local-first/offline behavior, local SQLite, explicit JSON backup export/import, no required account, and no telemetry in the audited configuration.
 - Privacy documentation says SQLite is not encrypted at rest. Do not claim otherwise.
