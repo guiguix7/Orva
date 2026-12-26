@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -109,27 +109,53 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       final backup = await repo.exportBackup();
       final json = const JsonEncoder.withIndent('  ').convert(backup);
       final bytes = Uint8List.fromList(utf8.encode(json));
-      final result = await SharePlus.instance.share(
-        ShareParams(
-          title: 'Backup do Orva',
-          text: 'Backup local do Orva. Guarde este arquivo em um local seguro.',
-          files: [
-            XFile.fromData(
-              bytes,
-              mimeType: 'application/json',
-              name: 'orva-backup.json',
-            ),
-          ],
-          fileNameOverrides: const ['orva-backup.json'],
-        ),
-      );
-      if (mounted && result.status == ShareResultStatus.success) {
-        showOrvaMessage(context, 'O backup foi enviado ao destino escolhido.');
-      } else if (mounted && result.status == ShareResultStatus.dismissed)
-        showOrvaMessage(
-          context,
-          'Compartilhamento cancelado. O banco local não foi alterado.',
+      final usesShareSheet =
+          !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS);
+      if (usesShareSheet) {
+        final result = await SharePlus.instance.share(
+          ShareParams(
+            title: 'Backup do Orva',
+            text: 'Backup local do Orva. Guarde este arquivo em um local seguro.',
+            files: [
+              XFile.fromData(
+                bytes,
+                mimeType: 'application/json',
+                name: 'orva-backup.json',
+              ),
+            ],
+            fileNameOverrides: const ['orva-backup.json'],
+          ),
         );
+        if (mounted && result.status == ShareResultStatus.success) {
+          showOrvaMessage(context, 'O backup foi enviado ao destino escolhido.');
+        } else if (mounted && result.status == ShareResultStatus.dismissed)
+          showOrvaMessage(
+            context,
+            'Compartilhamento cancelado. O banco local não foi alterado.',
+          );
+      } else {
+        final saved = await FilePicker.saveFile(
+          dialogTitle: 'Salvar backup do Orva',
+          fileName: 'orva-backup.json',
+          bytes: bytes,
+          mimeType: 'application/json',
+          type: FileType.custom,
+          allowedExtensions: const ['json'],
+        );
+        if (!mounted) return;
+        if (kIsWeb) {
+          showOrvaMessage(context, 'Backup baixado como orva-backup.json.');
+        } else if (saved != null) {
+          showOrvaMessage(context, 'Backup salvo no local escolhido.');
+        } else {
+          showOrvaMessage(
+            context,
+            'Operação cancelada. O banco local não foi alterado.',
+          );
+        }
+      }
     } catch (error) {
       if (mounted) showOrvaError(context, error);
     } finally {
@@ -514,7 +540,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 const SizedBox(height: 26),
                 Text(
-                  'Orva · versão 3.4.1+10',
+                  'Orva · versão 4.0.0+12',
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),

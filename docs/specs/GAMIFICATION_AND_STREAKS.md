@@ -1,6 +1,6 @@
 # Feature Specification — Chama (Streak), XP, Levels and Unlockables
 
-Status: IMPLEMENTED / VALIDATED (core v1 and deferred extras, 2026-12-26, local v3.4.1+10). Chama, XP/levels, cosmetic unlockables, pause mode, automatic shields, schema v8, backup v8, "Minha jornada", Home chip and locked palette gating are implemented; Phase 2 extras (alternative app icons, opt-in reminders, optional widget chip), Phase 3 mission XP and action XP feedback are implemented and covered by tests; see sections 12 and 13. Full prestige/achievements remain future work.
+Status: IMPLEMENTED / VALIDATED (core v1 and deferred extras, 2026-12-26, local v3.5.0+11; features validated at v3.4.1+10). Chama, XP/levels, cosmetic unlockables, pause mode, automatic shields, schema v8, backup v8, "Minha jornada", Home chip and locked palette gating are implemented; Phase 2 extras (alternative app icons, opt-in reminders, optional widget chip), Phase 3 mission XP and action XP feedback are implemented and covered by tests; see sections 12 and 13. Full prestige/achievements remain future work.
 Related: `docs/specs/MISSIONS_AND_GAMIFICATION.md` (missions, XP, achievements, prestige foundation), `docs/product/PRODUCT_VISION.md`.
 
 ## 1. Product idea

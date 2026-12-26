@@ -56,8 +56,11 @@ The product follows a few non-negotiable principles:
 | **Android widgets** | Nine launcher widgets (Today, Tasks, Progress, Beto vs. Alfredo, Goals, Habits, Studies, Agenda, Routine) rendered from a sanitized, versioned snapshot. |
 | **Backup & lock** | Versioned JSON export/import inside a transaction, local PIN/biometric lock and sanitized diagnostics. |
 
-> Notifications, missions/XP, cloud sync and AI are roadmap items, not shipped
-> features. See [`docs/product/ROADMAP.md`](docs/product/ROADMAP.md).
+> Android launcher widgets, alternative launcher icons and local reminders are
+> Android-only. Web, iPhone, macOS, Linux and Windows run the same local-first
+> core (planner, checklists, goals, habits, calendar, studies, nutrition,
+> missions/XP and backup). Cloud sync and AI remain roadmap items. See
+> [`docs/product/ROADMAP.md`](docs/product/ROADMAP.md).
 
 ## Tech stack
 
@@ -70,18 +73,22 @@ The product follows a few non-negotiable principles:
 | Backup | `file_picker`, `cross_file`, `share_plus` |
 | Security | `local_auth` for biometrics; local PIN flow |
 | Optional cloud | Firebase Core/Auth and Google Sign-In + Google Calendar API REST v3, initialized opportunistically and only connected with explicit opt-in |
-| Platform | Android (primary) with MethodChannel + RemoteViews widgets; Flutter web/PWA; Windows desktop runner included |
+| Platform | Android (primary, with MethodChannel launcher widgets, app icons and reminders), iOS, macOS, Linux, Windows and Flutter web/PWA from one Dart/Flutter codebase |
+| Web database | Drift over SQLite compiled to WebAssembly (`web/sqlite3.wasm` and `web/drift_worker.js`), stored in the browser |
 
 No code generation is required: the Drift schema and migrations live in
-`lib/core/database/app_database.dart`, currently at schema **v6**. Backups use
-format **v6** and can import v3–v5.
+`lib/core/database/app_database.dart`, currently at schema **v8**. Backups use
+format **v8** and can import v3–v7.
 
 ## Requirements
 
 - **Flutter SDK** with Dart **3.13.5 or newer** (`environment.sdk: ^3.13.5`).
 - **Android SDK** with an emulator or device. The app uses `minSdk 24`
   (Android 7.0), `targetSdk 36` and **Java 17**.
-- For iOS/macOS builds: Xcode and CocoaPods on macOS (not validated in CI).
+- For iOS/macOS builds: a Mac with Xcode and CocoaPods/Swift Package Manager
+  (Flutter 3.47 uses Swift Package Manager); builds must run on macOS.
+- For Linux builds: a Linux host with `clang`, `cmake`, `ninja-build`,
+  `pkg-config`, `libgtk-3-dev` and `liblzma-dev`.
 - For native Windows builds: Visual Studio with the **Desktop development with
   C++** workload and Windows **Developer Mode** (needed for plugin symlinks).
 - Optional: a local Firebase configuration if you want to exercise the optional
@@ -114,17 +121,48 @@ flutter build apk --debug     # development
 flutter build apk --release   # release APK
 ```
 
-Run on Windows:
+Build and run on the other platforms (use the matching host OS):
 
 ```bash
-# Native desktop (needs Visual Studio C++ workload + Developer Mode)
-flutter run -d windows
-flutter build windows --release
-
-# No Visual Studio? Use the same app in Chrome/Edge as a local web/PWA build
+# Web / PWA (build outputs to build/web; serve over HTTP, not file://)
 flutter run -d chrome
 flutter build web --release
+
+# iOS (on macOS with Xcode)
+flutter build ios --release --no-codesign
+
+# macOS (on a Mac)
+flutter run -d macos
+flutter build macos --release
+
+# Linux (on a Linux host)
+flutter run -d linux
+flutter build linux --release
+
+# Windows (needs Visual Studio C++ workload + Developer Mode)
+flutter run -d windows
+flutter build windows --release
 ```
+
+No single machine can build every target: iOS/macOS need Xcode on macOS, Linux
+needs a Linux toolchain, and Windows needs Visual Studio. The web build works
+on any host with Flutter and Chrome.
+
+### Platform behavior
+
+- The local-first core (SQLite via Drift, all planning/record pages, missions,
+  XP and JSON backup) works on Android, iOS, web, macOS, Linux and Windows.
+- Android-only native features (nine launcher widgets, alternative app icon
+  aliases and local reminders) are hidden or explained in the UI on other
+  platforms; they do not block the core app.
+- PIN lock works everywhere. Biometric unlock depends on `local_auth` platform
+  support and enrolled biometrics (Android, iOS, macOS, Windows); web and Linux
+  fall back to the PIN.
+- Google Calendar is optional and needs `google_sign_in` support plus OAuth
+  configuration for the platform/host; failure shows a message and never blocks
+  local features.
+- On desktop and web, backup export opens a save dialog (or downloads
+  `orva-backup.json` on web); Android and iOS use the system share sheet.
 
 To open the local web build with one click, run the launcher or create a
 desktop shortcut named **Orva** (starts the local server when needed and opens
@@ -241,6 +279,9 @@ lib/
 │   ├── obligations/          # recurring obligations and exceptions
 │   └── settings/ profile/ security/
 android/                      # Android host, widgets, layouts and resources
+ios/                          # iOS Runner, Xcode project and Orva icons
+macos/                        # macOS Runner, sandbox entitlements and Orva icons
+linux/                        # Linux GTK runner (APPLICATION_ID com.appguilherme.orva)
 web/                          # PWA shell, manifest, icons and SQLite wasm
 windows/                      # Windows desktop runner and resources
 scripts/                      # Windows launcher and desktop-shortcut helper
@@ -281,7 +322,9 @@ flutter build apk --debug
 
 CI runs dependency resolution, formatting, static analysis, the test suite and an
 Android debug build (`.github/workflows/flutter-validation.yml`). Analyze must
-have **no errors or warnings**; pre-existing infos are non-blocking.
+have **no errors or warnings**; pre-existing infos are non-blocking. A web
+release build (`flutter build web --release`) is additionally validated by hand
+on Windows; native iOS/macOS/Linux/Windows builds require their host toolchains.
 
 Schema changes require forward, non-destructive migrations plus tests for old
 schemas, rows, constraints and backup compatibility. Widget changes require a

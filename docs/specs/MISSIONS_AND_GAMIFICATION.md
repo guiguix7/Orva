@@ -1,6 +1,6 @@
 # Feature Specification — Missions, XP, Levels, Achievements, Prestige
 
-Status: PARTIALLY IMPLEMENTED. Chama (streak), XP ledger, levels, daily goal, pause/shields and cosmetic unlockables are implemented per `docs/specs/GAMIFICATION_AND_STREAKS.md`. Local v3.4.1+10 adds missions (manual/integrated occurrences, daily/weekly/monthly/yearly periods, archive), mission XP in the shared XP ledger, milestone celebrations, action XP feedback, alternative Android app icons, opt-in reminders and an optional widget Chama chip; integrated missions also complete old periods from mission start and reverse them on source corrections. Full achievements/prestige remain NOT IMPLEMENTED. See the implementation note at the end of this file.
+Status: PARTIALLY IMPLEMENTED. Chama (streak), XP ledger, levels, daily goal, pause/shields and cosmetic unlockables are implemented per `docs/specs/GAMIFICATION_AND_STREAKS.md`. Local v3.5.0+11 (features from v3.4.1+10; cross-platform runners at v3.5.0+11) adds missions (manual/integrated occurrences, daily/weekly/monthly/yearly periods, archive), mission XP in the shared XP ledger, milestone celebrations, action XP feedback, alternative Android app icons, opt-in reminders and an optional widget Chama chip; integrated missions also complete old periods from mission start and reverse them on source corrections. Full achievements/prestige remain NOT IMPLEMENTED. See the implementation note at the end of this file.
 
 Priority: missions P1; XP/levels and achievements/prestige P2.
 

@@ -1,10 +1,10 @@
 # Orva — Verified Repository Snapshot
 
-Audit baseline: main at commit 10ac505, dated 2026-12-23, plus the checklist-refresh / weekly-routine / routine-widget slice described below. Local branch `feat/gamification` adds the Chama/XP/level/journey slice at v3.3.0+8, the deferred extras/mission XP/action feedback at v3.4.0+9 and the review fixes, boot reminder reschedule, old-mission completion and backup/widget QA at v3.4.1+10 (sections 3.4–3.6). This is a snapshot, not a guarantee that main has not changed. Re-check HEAD before implementation.
+Audit baseline: main at commit 10ac505, dated 2026-12-23, plus the checklist-refresh / weekly-routine / routine-widget slice described below. Local branch `feat/gamification` adds the Chama/XP/level/journey slice at v3.3.0+8, the deferred extras/mission XP/action feedback at v3.4.0+9 the review fixes, boot reminder reschedule, old-mission completion and backup/widget QA at v3.4.1+10 (sections 3.4–3.6), and cross-platform readiness at v4.0.0+12 (section 3.7). This is a snapshot, not a guarantee that main has not changed. Re-check HEAD before implementation.
 
 ## 1. Confirmed repository facts
 
-- Flutter / Dart application.
+- Flutter / Dart application with platform runners for Android, iOS, macOS, Linux, Windows and web.
 - Riverpod for state/dependency access.
 - Drift over SQLite for local persistence.
 - Drift schema version observed: 8 (v6 added `comparison_profiles`, `comparison_traits`, `comparison_checkins`; v7 added `xp_ledger`, `gamification_days`, `gamification_shield_events`, `gamification_unlocks`; v8 added `missions`, `mission_occurrences`). JSON backup version is 8 (41 tables) with in-memory upgrades for v3–v7 backups.
@@ -120,6 +120,19 @@ Audit baseline: main at commit 10ac505, dated 2026-12-23, plus the checklist-ref
   - Backup import: added an extra mission `qa_extra` ("Fora do backup") to the current database, then imported the exported file via Settings → Importar backup → Downloads → "Substituir dados atuais?" → "Validar e importar". The app returned to Mais; the database then had `qa_extra` removed, the 5 original missions, `qa_old` occurrences and ledger intact, settings restored (accent `aurora`, app icon `chama`, reminder `1`, widget chip `1`) and total XP 328. A further relaunch kept mission awards at 8 awards / 138 XP (no duplicates).
   - Widget: Orva Hoje rendered on the launcher with date, HOJE/Dia livre, checklist, planned time, updated label and the chip `Chama · 1 dia · Nível 3`; `shared_prefs/orva_home_widgets.xml` had `progression` `{chamaDays:1, level:3, active:true, paused:false, label:"Chama · 1 dia · Nível 3"}`. Unit tests cover the protected snapshot omitting progression and the Kotlin parser ignoring it when locked.
 - Not verified on the emulator: notification delivery at the scheduled 09:00 time (next day), boot reschedule with a long pause or custom weekday mask (pure Dart policy covered by tests; Kotlin mirrors it), backup validation error paths through the UI, physical device. Boot reschedule occurs after the first unlock because the receiver reads credential-protected SharedPreferences (not direct-boot aware).
+
+## 3.7 Platform readiness (2026-12-26, v4.0.0+12)
+
+- Goal: the same local-first Dart/Flutter app on Android, iOS, web/PWA, macOS, Linux and Windows. Platform runners already existed for all six targets; this pass fixed template leftovers and verified the web target end-to-end on Windows.
+- Web: `flutter build web --release --no-pub` PASS. Served `build/web` on `127.0.0.1:8090`; Chrome loaded the app, rendered Home (Chama card, Seu Dia, quick actions), created task `Teste Web QA` in the browser (Drift SQLite WASM + IndexedDB) and the task remained after a full page reload; console showed no Flutter/SQLite errors. `web/manifest.json` orientation changed from `portrait-primary` to `any` so tablets/desktop PWAs are not locked to portrait.
+- Backup export: Android/iOS keep the share sheet; web now triggers a download via `FilePicker.saveFile` (`orva-backup.json`) and desktop (macOS/Linux/Windows) opens a native save dialog through the same API, instead of relying on mobile share. Import already used `FilePicker.pickFiles` across platforms. Version bumped to `4.0.0+12` (schema v8 and backup v8 unchanged).
+- iOS: `PRODUCT_BUNDLE_IDENTIFIER` updated from `com.example.orva` to `com.appguilherme.orva` (Runner and RunnerTests); all 15 AppIcon PNGs replaced from the Flutter template logo with the Orva mark (opaque RGB, generated from the Orva maskable icon); Info.plist already had display name `Orva` and `NSFaceIDUsageDescription`.
+- macOS: `PRODUCT_NAME` changed from `orva` to `Orva`; bundle identifier changed to `com.appguilherme.orva` (Runner and RunnerTests); copyright updated; all 7 AppIcon PNGs replaced with the Orva mark (rounded RGBA icon on transparent canvas, 824/1024 content box); `NSFaceIDUsageDescription` added; DebugProfile/Release entitlements now include `com.apple.security.files.user-selected.read-write` (backup save/import dialogs) and `com.apple.security.network.client` (optional Google Calendar/Firebase); app sandbox retained.
+- Linux: GTK application ID changed from `com.example.orva` to `com.appguilherme.orva` and window/header-bar title from `orva` to `Orva`.
+- Windows: runner already used window title `Orva` and Orva resources; no config change needed. Native build is still blocked on this machine because Visual Studio with the Desktop development with C++ workload is not installed (confirmed by `flutter doctor -v`).
+- Plugin coverage: Android/iOS/macOS/Windows/Linux/web all resolve platform implementations for file_picker, share_plus, path_provider, Drift SQLite and (where supported) local_auth; `local_auth` has no web/Linux plugin (UI catches the error and biometrics stay unavailable, PIN works), and `google_sign_in` has no Linux/Windows plugin (optional integration shows an error and local features keep working). Android-only widgets/icons/reminders already no-op or explain availability on other platforms.
+- Not verified in this pass: native iOS, macOS, Linux and Windows builds/runs, because this machine is Windows with no Xcode/Linux toolchain and no Visual Studio C++ workload. No physical-device or store-signing evidence exists for iPhone/Mac/Linux/Windows. Build them on their host OS with the commands documented in README.
+- Web QA note: the browser profile used for the smoke test kept the local task `Teste Web QA` only in that local preview profile; it is not app data or repository content.
 
 ## 4. Documentation discrepancy
 

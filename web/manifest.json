@@ -6,7 +6,7 @@
     "background_color": "#16312E",
     "theme_color": "#16312E",
     "description": "Sistema pessoal local-first de organização, rotina e evolução.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
