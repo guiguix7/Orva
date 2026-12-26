@@ -20,7 +20,7 @@ final class AppDatabase extends GeneratedDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 8;
 
   @override
   Iterable<TableInfo<Table, Object>> get allTables => const <TableInfo<Table, Object>>[];
@@ -71,6 +71,16 @@ final class AppDatabase extends GeneratedDatabase {
               for (final statement in schema) {
                 await customStatement(statement);
               }
+            }
+          }
+          if (from < 7) {
+            for (final statement in _gamificationSchema) {
+              await customStatement(statement);
+            }
+          }
+          if (from < 8) {
+            for (final statement in _missionsSchema) {
+              await customStatement(statement);
             }
           }
         },
@@ -238,6 +248,8 @@ final class AppDatabase extends GeneratedDatabase {
     ..._habitSchema,
     ..._countdownSchema,
     ..._comparisonSchema,
+    ..._gamificationSchema,
+    ..._missionsSchema,
   ];
 
   /// Datado histórico de peso. Cada registro é um ponto no tempo; medições
@@ -607,5 +619,101 @@ final class AppDatabase extends GeneratedDatabase {
       UNIQUE(trait_id, checkin_date)
     )''',
     'CREATE INDEX comparison_checkins_date_idx ON comparison_checkins(checkin_date, trait_id)',
+  ];
+
+  /// Chama, XP ledger and cosmetic unlocks (v7). The ledger is append-only:
+  /// awards and reversals carry unique idempotency keys and no note/title text.
+  static const List<String> _gamificationSchema = [
+    '''CREATE TABLE xp_ledger (
+      id TEXT PRIMARY KEY NOT NULL,
+      source_type TEXT NOT NULL,
+      source_id TEXT NOT NULL,
+      source_date TEXT NOT NULL,
+      points INTEGER NOT NULL,
+      entry_kind TEXT NOT NULL,
+      reverses_entry_id TEXT,
+      reason_code TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      CHECK(points != 0),
+      CHECK(entry_kind IN ('award','reversal'))
+    )''',
+    "CREATE UNIQUE INDEX xp_ledger_award_key ON xp_ledger(source_type, source_id) WHERE entry_kind = 'award'",
+    "CREATE UNIQUE INDEX xp_ledger_reversal_key ON xp_ledger(reverses_entry_id) WHERE entry_kind = 'reversal'",
+    'CREATE INDEX xp_ledger_date_idx ON xp_ledger(source_date, source_type)',
+    '''CREATE TABLE gamification_days (
+      local_date TEXT PRIMARY KEY NOT NULL,
+      state TEXT NOT NULL,
+      acknowledged INTEGER NOT NULL DEFAULT 0,
+      updated_at TEXT NOT NULL,
+      CHECK(state IN ('active','rest','shielded','paused','missed')),
+      CHECK(acknowledged IN (0,1))
+    )''',
+    '''CREATE TABLE gamification_shield_events (
+      event_date TEXT PRIMARY KEY NOT NULL,
+      position INTEGER NOT NULL,
+      granted INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      CHECK(position > 0),
+      CHECK(granted IN (0,1))
+    )''',
+    '''CREATE TABLE gamification_unlocks (
+      unlock_key TEXT PRIMARY KEY NOT NULL,
+      unlocked_at TEXT NOT NULL,
+      source_type TEXT NOT NULL,
+      source_id TEXT NOT NULL
+    )''',
+  ];
+
+  /// Missions and their stable per-period occurrences (v8). Occurrences keep
+  /// a snapshot of the mission rule so edits/archive preserve history.
+  static const List<String> _missionsSchema = [
+    '''CREATE TABLE missions (
+      id TEXT PRIMARY KEY NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      cadence TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      criteria_type TEXT,
+      source_type TEXT,
+      source_id TEXT,
+      threshold REAL NOT NULL DEFAULT 1,
+      reward_xp INTEGER NOT NULL DEFAULT 20,
+      start_date TEXT,
+      end_date TEXT,
+      is_archived INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      CHECK(cadence IN ('daily','weekly','monthly','yearly')),
+      CHECK(mode IN ('manual','integrated')),
+      CHECK(threshold > 0),
+      CHECK(reward_xp >= 5 AND reward_xp <= 100),
+      CHECK(is_archived IN (0,1))
+    )''',
+    'CREATE INDEX missions_active_idx ON missions(is_archived, created_at)',
+    '''CREATE TABLE mission_occurrences (
+      id TEXT PRIMARY KEY NOT NULL,
+      mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+      period_key TEXT NOT NULL,
+      period_start TEXT NOT NULL,
+      period_end TEXT NOT NULL,
+      title_snapshot TEXT NOT NULL,
+      mode_snapshot TEXT NOT NULL,
+      criteria_type_snapshot TEXT,
+      source_type_snapshot TEXT,
+      source_id_snapshot TEXT,
+      threshold_snapshot REAL NOT NULL DEFAULT 1,
+      reward_xp_snapshot INTEGER NOT NULL,
+      progress REAL NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'open',
+      completed_source TEXT,
+      completed_at TEXT,
+      completed_date TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(mission_id, period_key),
+      CHECK(status IN ('open','completed')),
+      CHECK(completed_source IS NULL OR completed_source IN ('manual','integrated'))
+    )''',
+    'CREATE INDEX mission_occurrences_period_idx ON mission_occurrences(period_start, period_end)',
   ];
 }

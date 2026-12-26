@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -6,7 +7,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/database/gamification_repository.dart';
 import '../../core/database/orva_repository.dart';
+import '../../core/domain/gamification.dart';
+import '../../core/platform/app_icon_bridge.dart';
+import '../../core/platform/reminder_service.dart';
+import '../../core/platform/widget_sync.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
 import '../security/security_settings_page.dart';
@@ -21,8 +27,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   final _name = TextEditingController();
   bool _loading = true;
   String _theme = 'light';
+  String _accent = OrvaAccentPalette.defaultId;
   bool _busy = false;
   bool _quotesEnabled = true;
+  Set<String> _unlockedKeys = const {};
 
   @override
   void initState() {
@@ -43,12 +51,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         repo.getSetting('user_name'),
         repo.getSetting('theme'),
         repo.getSetting('quotes_enabled'),
+        repo.getSetting('accent_palette'),
       ]);
+      final gamification = await repo.loadGamificationState();
       if (!mounted) return;
       setState(() {
         _name.text = values[0] ?? '';
         _theme = values[1] ?? 'light';
         _quotesEnabled = values[2] != '0';
+        _accent = OrvaAccentPalette.byId(values[3]).id;
+        _unlockedKeys = gamification.unlockedKeys;
         _loading = false;
       });
     } catch (error) {
@@ -66,9 +78,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       await repo.setSetting('user_name', _name.text.trim());
       await repo.setSetting('theme', _theme);
       await repo.setSetting('quotes_enabled', _quotesEnabled ? '1' : '0');
+      final lockedPalette = Gamification.paletteItemForId(_accent);
+      if (lockedPalette != null && !_unlockedKeys.contains(lockedPalette.key)) {
+        if (mounted) {
+          showOrvaMessage(
+            context,
+            'A paleta ${lockedPalette.label.replaceFirst('Paleta ', '')} ainda não foi desbloqueada.',
+          );
+        }
+        return;
+      }
+      await repo.setGamificationAccentPalette(_accent);
       ref.invalidate(themeNameProvider);
       ref.invalidate(userNameProvider);
       ref.invalidate(quotesEnabledProvider);
+      ref.invalidate(accentPaletteProvider);
       if (mounted)
         showOrvaMessage(context, 'Preferências salvas neste dispositivo.');
     } catch (error) {
@@ -132,10 +156,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       );
       if (!accepted || !mounted) return;
       setState(() => _busy = true);
-      await ref.read(repositoryProvider).importBackup(decoded);
+      final repo = ref.read(repositoryProvider);
+      await repo.importBackup(decoded);
       ref.invalidate(themeNameProvider);
       ref.invalidate(userNameProvider);
+      ref.invalidate(quotesEnabledProvider);
+      ref.invalidate(accentPaletteProvider);
       ref.invalidate(databaseReadyProvider);
+      // Re-apply device-level preferences from the imported backup.
+      final restored = await repo.loadGamificationState();
+      await OrvaAppIconBridge.apply(restored.appIconId);
+      await OrvaReminderService.sync(repo: repo, state: restored);
+      unawaited(WidgetSyncService(ref).refresh());
       if (mounted) {
         showOrvaMessage(
           context,
@@ -181,6 +213,68 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 Text(
                   'Aparência',
                   style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Cor de destaque',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Aplicada a botões, calendário, gráficos e superfícies do app. Paletas bloqueadas mostram o critério em Minha jornada.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final palette in OrvaAccentPalette.values)
+                      Builder(
+                        builder: (context) {
+                          final item = Gamification.paletteItemForId(palette.id);
+                          final locked =
+                              item != null && !_unlockedKeys.contains(item.key);
+                          return Tooltip(
+                            message: locked
+                                ? 'Disponível em ${Gamification.requirementLabel(item)}'
+                                : palette.label,
+                            child: ChoiceChip(
+                              label: Text(
+                                locked
+                                    ? '${palette.label} · ${Gamification.requirementLabel(item)}'
+                                    : palette.label,
+                              ),
+                              avatar: locked
+                                  ? const Icon(
+                                      Icons.lock_outline_rounded,
+                                      size: 16,
+                                    )
+                                  : CircleAvatar(
+                                      backgroundColor: palette.primary,
+                                      radius: 8,
+                                    ),
+                              selected: _accent == palette.id,
+                              onSelected: (_) {
+                                if (locked) {
+                                  showOrvaMessage(
+                                    context,
+                                    '${palette.label} fica disponível em ${Gamification.requirementLabel(item)}.',
+                                  );
+                                  return;
+                                }
+                                setState(() => _accent = palette.id);
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Tema',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 10),
                 OrvaSurface(
@@ -283,15 +377,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       builder: (_) => const SecuritySettingsPage(),
                     ),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
                       Icon(
                         Icons.lock_outline_rounded,
                         color: OrvaColors.primary,
                       ),
-                      SizedBox(width: 12),
-                      Expanded(child: Text('Bloqueio do app')),
-                      Icon(
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text('Bloqueio do app')),
+                      const Icon(
                         Icons.chevron_right_rounded,
                         color: OrvaColors.tertiaryText,
                       ),
@@ -321,7 +415,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               color: OrvaColors.primary.withValues(alpha: 0.09),
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.file_upload_outlined,
                               color: OrvaColors.primary,
                             ),
@@ -420,7 +514,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 const SizedBox(height: 26),
                 Text(
-                  'Orva · versão 3.0.0+5',
+                  'Orva · versão 3.4.1+10',
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),

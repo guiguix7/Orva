@@ -1,7 +1,11 @@
 package com.appguilherme.orva
 
+import android.Manifest
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import com.appguilherme.orva.reminders.OrvaReminderScheduler
 import com.appguilherme.orva.widgets.OrvaWidgetStore
 import com.appguilherme.orva.widgets.WIDGET_ROUTE_EXTRA
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -11,6 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterFragmentActivity() {
     private var widgetChannel: MethodChannel? = null
     private var pendingWidgetRoute: String? = null
+    private var pendingPermissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -24,8 +29,64 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
-        pendingWidgetRoute = intent?.getStringExtra(WIDGET_ROUTE_EXTRA)
-        intent?.removeExtra(WIDGET_ROUTE_EXTRA)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.appguilherme.orva/app_icon",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setIcon" -> {
+                    val id = call.argument<String>("id") ?: "classico"
+                    result.success(applyLauncherIcon(id))
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.appguilherme.orva/reminders",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "hasNotificationPermission" -> result.success(hasNotificationPermission())
+                "requestNotificationPermission" -> {
+                    if (hasNotificationPermission()) {
+                        result.success(true)
+                    } else {
+                        pendingPermissionResult = result
+                        requestPermissions(
+                            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                            4401,
+                        )
+                    }
+                }
+                "schedule" -> {
+                    val trigger = call.argument<Number>("triggerAtMillis")?.toLong()
+                    if (trigger == null) {
+                        result.error("invalid_trigger", "Horário ausente.", null)
+                    } else {
+                        val minute = call.argument<Number>("minute")?.toInt() ?: 540
+                        val weekdays = call.argument<List<Number>>("activeWeekdays")
+                            ?.map { it.toInt() }
+                        val pausedUntil = call.argument<String>("pausedUntil")
+                        OrvaReminderScheduler.schedule(
+                            this,
+                            trigger,
+                            minute,
+                            weekdays,
+                            pausedUntil,
+                        )
+                        result.success(true)
+                    }
+                }
+                "cancel" -> {
+                    OrvaReminderScheduler.cancel(this)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        pendingWidgetRoute = routeFromIntent(intent)
 
         widgetChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -56,12 +117,84 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    private fun hasNotificationPermission(): Boolean {
+        if (Build.VERSION.SDK_INT < 33) return true
+        return checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4401) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingPermissionResult?.success(granted)
+            pendingPermissionResult = null
+        }
+    }
+
+    /**
+     * Enables one launcher alias (Classic/Chama/Sol) and disables the others.
+     * MainActivity itself stays enabled so widgets and shortcuts keep working.
+     */
+    private fun applyLauncherIcon(id: String): Boolean {
+        val normalized = when (id) {
+            "chama", "sol" -> id
+            else -> "classico"
+        }
+        val aliases = mapOf(
+            "classico" to "com.appguilherme.orva.LauncherClassic",
+            "chama" to "com.appguilherme.orva.LauncherChama",
+            "sol" to "com.appguilherme.orva.LauncherSol",
+        )
+        return try {
+            val manager = packageManager
+            for ((key, name) in aliases) {
+                manager.setComponentEnabledSetting(
+                    ComponentName(this, name),
+                    if (key == normalized) {
+                        PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    } else {
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                    },
+                    PackageManager.DONT_KILL_APP,
+                )
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val route = intent.getStringExtra(WIDGET_ROUTE_EXTRA) ?: return
-        intent.removeExtra(WIDGET_ROUTE_EXTRA)
+        val route = routeFromIntent(intent) ?: return
         pendingWidgetRoute = route
         widgetChannel?.invokeMethod("openRoute", route)
+    }
+
+    /**
+     * Resolves a deep-link route from a widget tap (string extra) or from a
+     * static launcher shortcut (explicit action, see res/xml/shortcuts.xml).
+     */
+    private fun routeFromIntent(intent: Intent?): String? {
+        if (intent == null) return null
+        val extra = intent.getStringExtra(WIDGET_ROUTE_EXTRA)
+        if (!extra.isNullOrBlank()) {
+            intent.removeExtra(WIDGET_ROUTE_EXTRA)
+            return extra
+        }
+        return when (intent.action) {
+            "com.appguilherme.orva.action.NEW_BLOCK" -> "new_block"
+            "com.appguilherme.orva.action.NEW_TASK" -> "new_task"
+            "com.appguilherme.orva.action.AGENDA" -> "agenda"
+            "com.appguilherme.orva.action.GOOGLE_AGENDA" -> "google"
+            else -> null
+        }
     }
 }

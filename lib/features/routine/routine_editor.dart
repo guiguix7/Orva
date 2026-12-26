@@ -394,7 +394,7 @@ Future<bool?> showRoutineTemplatesDialog(
                               children: [
                                 IconButton(
                                   tooltip: 'Aplicar modelo e substituir blocos semanais',
-                                  icon: const Icon(
+                                  icon: Icon(
                                     Icons.playlist_add_check_circle_outlined,
                                     color: OrvaColors.primary,
                                   ),

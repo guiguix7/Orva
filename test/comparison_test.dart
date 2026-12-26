@@ -493,7 +493,7 @@ void main() {
     );
 
     test(
-      'backup v6 round-trips comparison data and v5 backups upgrade',
+      'backup round-trips comparison data and v5 backups upgrade',
       () async {
         await repository.ensureComparisonSeeded();
         await repository.setComparisonCheckin(
@@ -502,7 +502,7 @@ void main() {
           recorded: true,
         );
         final backup = await repository.exportBackup();
-        expect(backup['version'], 6);
+        expect(backup['version'], OrvaRepository.backupVersion);
 
         final restored = AppDatabase.forTesting(NativeDatabase.memory());
         final restoredRepository = OrvaRepository(restored);
@@ -521,7 +521,13 @@ void main() {
               Map<String, dynamic>.from(decoded['data'] as Map<String, dynamic>)
                 ..remove('comparison_profiles')
                 ..remove('comparison_traits')
-                ..remove('comparison_checkins');
+                ..remove('comparison_checkins')
+                ..remove('xp_ledger')
+                ..remove('gamification_days')
+                ..remove('gamification_shield_events')
+                ..remove('gamification_unlocks')
+                ..remove('missions')
+                ..remove('mission_occurrences');
           final legacy = <String, dynamic>{
             'format': 'orva_backup',
             'version': 5,
@@ -555,6 +561,12 @@ void main() {
           await first.customStatement('DROP TABLE comparison_checkins');
           await first.customStatement('DROP TABLE comparison_traits');
           await first.customStatement('DROP TABLE comparison_profiles');
+          await first.customStatement('DROP TABLE gamification_unlocks');
+          await first.customStatement('DROP TABLE gamification_shield_events');
+          await first.customStatement('DROP TABLE gamification_days');
+          await first.customStatement('DROP TABLE xp_ledger');
+          await first.customStatement('DROP TABLE mission_occurrences');
+          await first.customStatement('DROP TABLE missions');
           await first.customStatement('PRAGMA user_version = 5');
           await first.close();
 

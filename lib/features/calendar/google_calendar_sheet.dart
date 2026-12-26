@@ -383,7 +383,33 @@ class _GoogleCalendarSheetState extends ConsumerState<GoogleCalendarSheet> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: OrvaColors.information.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(OrvaRadius.md),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.info_outline_rounded,
+                          size: 18,
+                          color: OrvaColors.information,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'O Google pode mostrar o aviso "app não verificado" enquanto o projeto estiver em modo de teste. Para continuar, toque em Avançado → Acessar projeto (não seguro). Use a mesma conta cadastrada como usuário de teste no Google Cloud.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(height: 1.4),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   TextButton.icon(
                     onPressed: _busy
                         ? null

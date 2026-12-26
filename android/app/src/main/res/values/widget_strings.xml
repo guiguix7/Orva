@@ -24,6 +24,15 @@
     <string name="orva_widget_agenda_label">Orva Agenda</string>
     <string name="orva_widget_agenda_description">Os próximos blocos planejados para hoje.</string>
 
-    <string name="orva_widget_routine_label">Orva Rotina</string>
-    <string name="orva_widget_routine_description">Os blocos da sua rotina semanal para hoje.</string>
+    <string name="orva_widget_routine_label">Orva Rotina do Dia</string>
+    <string name="orva_widget_routine_description">O seu dia como no app: tempo planejado, barra por categoria e blocos de hoje.</string>
+
+    <string name="orva_shortcut_new_block_short">Novo bloco</string>
+    <string name="orva_shortcut_new_block_long">Novo bloco no calendário</string>
+    <string name="orva_shortcut_new_task_short">Nova tarefa</string>
+    <string name="orva_shortcut_new_task_long">Adicionar tarefa para hoje</string>
+    <string name="orva_shortcut_agenda_short">Agenda</string>
+    <string name="orva_shortcut_agenda_long">Abrir o calendário do Orva</string>
+    <string name="orva_shortcut_google_short">Google Agenda</string>
+    <string name="orva_shortcut_google_long">Abrir o Google Agenda</string>
 </resources>

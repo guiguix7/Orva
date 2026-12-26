@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static launcher shortcuts (long-press the Orva icon). Each shortcut sends
+     an explicit action that MainActivity maps to an in-app route. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_block"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_block"
+        android:shortcutShortLabel="@string/orva_shortcut_new_block_short"
+        android:shortcutLongLabel="@string/orva_shortcut_new_block_long">
+        <intent
+            android:action="com.appguilherme.orva.action.NEW_BLOCK"
+            android:targetPackage="com.appguilherme.orva"
+            android:targetClass="com.appguilherme.orva.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new_task"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_task"
+        android:shortcutShortLabel="@string/orva_shortcut_new_task_short"
+        android:shortcutLongLabel="@string/orva_shortcut_new_task_long">
+        <intent
+            android:action="com.appguilherme.orva.action.NEW_TASK"
+            android:targetPackage="com.appguilherme.orva"
+            android:targetClass="com.appguilherme.orva.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="agenda"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_calendar"
+        android:shortcutShortLabel="@string/orva_shortcut_agenda_short"
+        android:shortcutLongLabel="@string/orva_shortcut_agenda_long">
+        <intent
+            android:action="com.appguilherme.orva.action.AGENDA"
+            android:targetPackage="com.appguilherme.orva"
+            android:targetClass="com.appguilherme.orva.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="google_agenda"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_google"
+        android:shortcutShortLabel="@string/orva_shortcut_google_short"
+        android:shortcutLongLabel="@string/orva_shortcut_google_long">
+        <intent
+            android:action="com.appguilherme.orva.action.GOOGLE_AGENDA"
+            android:targetPackage="com.appguilherme.orva"
+            android:targetClass="com.appguilherme.orva.MainActivity" />
+    </shortcut>
+</shortcuts>

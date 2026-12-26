@@ -107,6 +107,23 @@
                 android:textColor="@color/orva_widget_dark_secondary"
                 android:textSize="10sp" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_today_chama"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:background="@drawable/orva_widget_badge_dark"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="9dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="9dp"
+            android:paddingBottom="3dp"
+            android:text="Chama · 3 dias · Nível 2"
+            android:textColor="@color/orva_widget_dark_text"
+            android:textSize="9sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <include layout="@layout/widget_footer" />

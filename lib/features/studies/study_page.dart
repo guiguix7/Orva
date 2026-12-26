@@ -6,6 +6,7 @@ import '../../core/database/orva_repository.dart';
 import '../../core/database/study_repository.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
+import '../journey/gamification_feedback.dart';
 
 class StudyPage extends ConsumerStatefulWidget {
   const StudyPage({super.key});
@@ -268,16 +269,18 @@ class _StudyPageState extends ConsumerState<StudyPage> {
     );
     if (ok == true && mounted) {
       try {
-        await ref.read(repositoryProvider).saveStudySession(
-          id: session?['id'] as String?,
-          subjectId: subjectId,
-          topicId: topicId.isEmpty ? null : topicId,
-          goalId: goalId.isEmpty ? null : goalId,
-          sessionDate: date,
-          startMinute: minute,
-          durationMinutes: int.parse(duration.text),
-          note: note.text,
-        );
+        await runGamificationAction(context, ref, () async {
+          await ref.read(repositoryProvider).saveStudySession(
+            id: session?['id'] as String?,
+            subjectId: subjectId,
+            topicId: topicId.isEmpty ? null : topicId,
+            goalId: goalId.isEmpty ? null : goalId,
+            sessionDate: date,
+            startMinute: minute,
+            durationMinutes: int.parse(duration.text),
+            note: note.text,
+          );
+        });
         await _load();
       } catch (error) { if (mounted) showOrvaError(context, error); }
     }
@@ -489,7 +492,7 @@ class _StudyPageState extends ConsumerState<StudyPage> {
           child: OrvaSurface(
             padding: EdgeInsets.zero,
             child: ExpansionTile(
-              leading: const CircleAvatar(backgroundColor: OrvaColors.primary100, child: Icon(Icons.school_outlined, color: OrvaColors.primary)),
+              leading: CircleAvatar(backgroundColor: OrvaColors.primary100, child: Icon(Icons.school_outlined, color: OrvaColors.primary)),
               title: Text('${subject['name']}', style: Theme.of(context).textTheme.titleMedium),
               subtitle: Text('${intValue(subject['topic_count'])} assuntos · ${formatMinutes(intValue(subject['total_minutes']))} estudados'),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -628,7 +631,7 @@ class _StudyPageState extends ConsumerState<StudyPage> {
                   ..._sessions.map((s) => Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: OrvaSurface(child: Row(children: [
-                      const Icon(Icons.menu_book_outlined, color: OrvaColors.primary),
+                      Icon(Icons.menu_book_outlined, color: OrvaColors.primary),
                       const SizedBox(width: 10),
                       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text('${s['subject_name']}', style: Theme.of(context).textTheme.titleSmall),

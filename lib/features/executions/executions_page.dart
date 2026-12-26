@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../../core/database/orva_repository.dart';
 import '../../core/database/executions_repository.dart';
 import '../../core/widgets/orva_widgets.dart';
+import '../journey/gamification_feedback.dart';
 
 /// Manual execution editor shared by the executions screen and the Home quick
 /// actions. It always persists through the executions repository, so a real
@@ -32,16 +33,18 @@ Future<bool?> showExecutionEditor(
   if (draft == null) return false;
   try {
     final now = DateTime.now();
-    await ref
-        .read(repositoryProvider)
-        .saveExecution(
-          title: draft.title,
-          category: draft.category,
-          durationMinutes: draft.minutes <= 0 ? 1 : draft.minutes,
-          startedAt: now,
-          source: 'manual',
-          referenceDate: now,
-        );
+    await runGamificationAction(context, ref, () async {
+      await ref
+          .read(repositoryProvider)
+          .saveExecution(
+            title: draft.title,
+            category: draft.category,
+            durationMinutes: draft.minutes <= 0 ? 1 : draft.minutes,
+            startedAt: now,
+            source: 'manual',
+            referenceDate: now,
+          );
+    }, today: now);
     return true;
   } catch (error) {
     if (context.mounted) showOrvaError(context, error);
@@ -261,17 +264,19 @@ class _ExecutionsPageState extends ConsumerState<ExecutionsPage> {
     }
     try {
       final now = DateTime.now();
-      await ref
-          .read(repositoryProvider)
-          .saveExecution(
-            title: titleCtrl.text,
-            category: categoryCtrl.text,
-            durationMinutes: minutes,
-            startedAt: now.subtract(Duration(seconds: seconds)),
-            endedAt: now,
-            source: 'timer',
-            referenceDate: now,
-          );
+      await runGamificationAction(context, ref, () async {
+        await ref
+            .read(repositoryProvider)
+            .saveExecution(
+              title: titleCtrl.text,
+              category: categoryCtrl.text,
+              durationMinutes: minutes,
+              startedAt: now.subtract(Duration(seconds: seconds)),
+              endedAt: now,
+              source: 'timer',
+              referenceDate: now,
+            );
+      }, today: now);
       await _load();
     } catch (error) {
       if (mounted) showOrvaError(context, error);

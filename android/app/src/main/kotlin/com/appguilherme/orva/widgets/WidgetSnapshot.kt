@@ -24,6 +24,7 @@ data class WidgetSnapshot(
     val study: Study,
     val agenda: AgendaList,
     val routine: RoutineList,
+    val progression: Progression? = null,
 ) {
     data class Today(
         val phaseLabel: String,
@@ -93,9 +94,37 @@ data class WidgetSnapshot(
         val title: String,
         val subtitle: String,
         val isLive: Boolean,
+        val colorValue: Int = 0xB9B4AC,
+        val isPast: Boolean = false,
     )
 
-    data class RoutineList(val summary: String, val items: List<RoutineItem>)
+    data class RoutineSegment(
+        val startMinute: Int,
+        val endMinute: Int,
+        val colorValue: Int,
+        val isExecuted: Boolean,
+    )
+
+    data class RoutineLegend(val name: String, val colorValue: Int)
+
+    data class Progression(
+        val chamaDays: Int,
+        val level: Int,
+        val active: Boolean,
+        val paused: Boolean,
+        val label: String,
+    )
+
+    data class RoutineList(
+        val summary: String = "",
+        val items: List<RoutineItem> = emptyList(),
+        val segments: List<RoutineSegment> = emptyList(),
+        val legend: List<RoutineLegend> = emptyList(),
+        val plannedDetail: String = "",
+        val executedDetail: String = "",
+        val statsLabel: String = "",
+        val nowMinute: Int = 0,
+    )
 
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
@@ -123,7 +152,12 @@ data class WidgetSnapshot(
                     study = json.optJSONObject("study")?.toStudy() ?: emptyStudy(),
                     agenda = json.optJSONObject("agenda")?.toAgendaList() ?: AgendaList("", emptyList()),
                     routine = json.optJSONObject("routine")?.toRoutineList()
-                        ?: RoutineList("", emptyList()),
+                        ?: RoutineList(),
+                    progression = if (json.optBoolean("locked", false)) {
+                        null
+                    } else {
+                        json.optJSONObject("progression")?.toProgression()
+                    },
                 )
             } catch (_: Exception) {
                 null
@@ -213,6 +247,14 @@ data class WidgetSnapshot(
             },
         )
 
+        private fun JSONObject.toProgression() = Progression(
+            chamaDays = optInt("chamaDays", 0).coerceAtLeast(0),
+            level = optInt("level", 1).coerceAtLeast(1),
+            active = optBoolean("active", false),
+            paused = optBoolean("paused", false),
+            label = optString("label"),
+        )
+
         private fun JSONObject.toRoutineList() = RoutineList(
             summary = optString("summary"),
             items = optJSONArray("items").mapObjects {
@@ -221,8 +263,28 @@ data class WidgetSnapshot(
                     title = it.optString("title"),
                     subtitle = it.optString("subtitle"),
                     isLive = it.optBoolean("isLive", false),
+                    colorValue = it.optInt("colorValue", 0xB9B4AC) and 0xFFFFFF,
+                    isPast = it.optBoolean("isPast", false),
                 )
             },
+            segments = optJSONArray("segments").mapObjects {
+                RoutineSegment(
+                    startMinute = it.optInt("startMinute", 0).coerceIn(0, 1440),
+                    endMinute = it.optInt("endMinute", 0).coerceIn(0, 1440),
+                    colorValue = it.optInt("colorValue", 0xB9B4AC) and 0xFFFFFF,
+                    isExecuted = it.optBoolean("isExecuted", false),
+                )
+            },
+            legend = optJSONArray("legend").mapObjects {
+                RoutineLegend(
+                    name = it.optString("name"),
+                    colorValue = it.optInt("colorValue", 0xB9B4AC) and 0xFFFFFF,
+                )
+            },
+            plannedDetail = optString("plannedDetail"),
+            executedDetail = optString("executedDetail"),
+            statsLabel = optString("statsLabel"),
+            nowMinute = optInt("nowMinute", 0).coerceIn(0, 1440),
         )
 
         private fun JSONObject.optNullableInt(key: String): Int? =

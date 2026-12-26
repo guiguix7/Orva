@@ -24,6 +24,9 @@ const _maxGoals = 3;
 const _maxHabits = 4;
 const _maxAgenda = 3;
 const _maxRoutine = 4;
+const _maxRoutineSegments = 32;
+const _maxRoutineLegend = 4;
+const _defaultCategoryColor = 0xB9B4AC;
 
 final class WidgetSnapshot {
   const WidgetSnapshot({
@@ -39,6 +42,7 @@ final class WidgetSnapshot {
     required this.study,
     required this.agenda,
     required this.routine,
+    this.progression,
   });
 
   /// Content-free state for lock screens and first run.
@@ -96,6 +100,7 @@ final class WidgetSnapshot {
   final WidgetStudy study;
   final WidgetAgendaList agenda;
   final WidgetRoutineList routine;
+  final WidgetProgression? progression;
 
   Map<String, Object?> toJson() => {
     'schemaVersion': widgetSnapshotSchemaVersion,
@@ -111,6 +116,33 @@ final class WidgetSnapshot {
     'study': study.toJson(),
     'agenda': agenda.toJson(),
     'routine': routine.toJson(),
+    'progression': progression?.toJson(),
+  };
+}
+
+/// Optional Chama/level chip for the Today widget (opt-in). Never present in
+/// protected/locked snapshots.
+final class WidgetProgression {
+  const WidgetProgression({
+    required this.chamaDays,
+    required this.level,
+    required this.active,
+    required this.paused,
+    required this.label,
+  });
+
+  final int chamaDays;
+  final int level;
+  final bool active;
+  final bool paused;
+  final String label;
+
+  Map<String, Object?> toJson() => {
+    'chamaDays': chamaDays,
+    'level': level,
+    'active': active,
+    'paused': paused,
+    'label': label,
   };
 }
 
@@ -377,6 +409,8 @@ final class WidgetRoutineItem {
     required this.title,
     required this.subtitle,
     required this.isLive,
+    this.colorValue = _defaultCategoryColor,
+    this.isPast = false,
   });
 
   final String timeLabel;
@@ -384,25 +418,85 @@ final class WidgetRoutineItem {
   final String subtitle;
   final bool isLive;
 
+  /// Opaque RGB category color (0xRRGGBB), resolved by the app palette so the
+  /// widget and the Home timeline share the same color per category.
+  final int colorValue;
+  final bool isPast;
+
   Map<String, Object?> toJson() => {
     'timeLabel': timeLabel,
     'title': title,
     'subtitle': subtitle,
     'isLive': isLive,
+    'colorValue': colorValue,
+    'isPast': isPast,
   };
 }
 
-/// Today's planned routine blocks (weekday routine and dated blocks) in time
-/// order. This is a projection of the same calendar entries the Home uses.
+/// One strip segment of the 24-hour ribbon: planned time or a real execution.
+final class WidgetRoutineSegment {
+  const WidgetRoutineSegment({
+    required this.startMinute,
+    required this.endMinute,
+    required this.colorValue,
+    required this.isExecuted,
+  });
+
+  final int startMinute;
+  final int endMinute;
+  final int colorValue;
+  final bool isExecuted;
+
+  Map<String, Object?> toJson() => {
+    'startMinute': startMinute,
+    'endMinute': endMinute,
+    'colorValue': colorValue,
+    'isExecuted': isExecuted,
+  };
+}
+
+final class WidgetRoutineLegend {
+  const WidgetRoutineLegend({required this.name, required this.colorValue});
+
+  final String name;
+  final int colorValue;
+
+  Map<String, Object?> toJson() => {'name': name, 'colorValue': colorValue};
+}
+
+/// Today's planned routine (routine blocks, obligations and meal plans) in
+/// time order, with the same summary, ribbon data and timeline labels the Home
+/// "Seu Dia" shows. This is a projection of the same calendar entries.
 final class WidgetRoutineList {
-  const WidgetRoutineList({this.items = const [], this.summary = ''});
+  const WidgetRoutineList({
+    this.items = const [],
+    this.summary = '',
+    this.segments = const [],
+    this.legend = const [],
+    this.plannedDetail = '',
+    this.executedDetail = '',
+    this.statsLabel = '',
+    this.nowMinute = 0,
+  });
 
   final List<WidgetRoutineItem> items;
   final String summary;
+  final List<WidgetRoutineSegment> segments;
+  final List<WidgetRoutineLegend> legend;
+  final String plannedDetail;
+  final String executedDetail;
+  final String statsLabel;
+  final int nowMinute;
 
   Map<String, Object?> toJson() => {
     'summary': summary,
     'items': [for (final item in items) item.toJson()],
+    'segments': [for (final segment in segments) segment.toJson()],
+    'legend': [for (final entry in legend) entry.toJson()],
+    'plannedDetail': plannedDetail,
+    'executedDetail': executedDetail,
+    'statsLabel': statsLabel,
+    'nowMinute': nowMinute,
   };
 }
 
@@ -422,8 +516,11 @@ WidgetSnapshot buildWidgetSnapshot({
   required ComparisonSummary comparison,
   required String betoName,
   required String alfredoName,
+  int Function(String category)? categoryColor,
+  WidgetProgression? progression,
 }) {
   if (locked) return WidgetSnapshot.protected(now);
+  final resolveCategoryColor = categoryColor ?? (_) => _defaultCategoryColor;
 
   final live = overview.liveActivity;
   final next = overview.nextActivity;
@@ -552,14 +649,70 @@ WidgetSnapshot buildWidgetSnapshot({
         : '${upcoming.length} ${upcoming.length == 1 ? 'próximo bloco' : 'próximos blocos'}',
   );
 
-  final routineItems = overview.items
-      .where((item) => item.entry.kind == CalendarEntryKind.plannedBlock)
-      .toList();
+  // The day routine includes every planned entry (routine blocks, obligations
+  // and meal plans), matching the Home "Seu Dia" hero and timeline. Real
+  // executions stay in the ribbon/progress as evidence, not as routine rows.
+  final routineItems = overview.items.where((item) => item.isPlanned).toList();
   final routineSummary = routineItems.isEmpty
       ? 'Nenhum bloco de rotina para hoje.'
       : routineItems.length <= _maxRoutine
       ? '${routineItems.length} ${routineItems.length == 1 ? 'bloco' : 'blocos'} na rotina de hoje'
       : 'Mostrando $_maxRoutine de ${routineItems.length} blocos de hoje';
+  final plannedSegments = <WidgetRoutineSegment>[];
+  final executedSegments = <WidgetRoutineSegment>[];
+  final legend = <WidgetRoutineLegend>[];
+  final seenCategories = <String>{};
+  for (final item in overview.items) {
+    final entry = item.entry;
+    final color = resolveCategoryColor(entry.category) & 0xFFFFFF;
+    if (entry.isExecuted) {
+      if (executedSegments.length < 8) {
+        executedSegments.add(
+          WidgetRoutineSegment(
+            startMinute: entry.startMinute,
+            endMinute: entry.endMinute,
+            colorValue: 0xA8D5C8,
+            isExecuted: true,
+          ),
+        );
+      }
+      continue;
+    }
+    if (plannedSegments.length < _maxRoutineSegments) {
+      plannedSegments.add(
+        WidgetRoutineSegment(
+          startMinute: entry.startMinute,
+          endMinute: entry.endMinute,
+          colorValue: color,
+          isExecuted: false,
+        ),
+      );
+    }
+    final category = _clean(
+      entry.category.trim().isEmpty ? 'Sem categoria' : entry.category,
+      18,
+    );
+    if (seenCategories.add(category) && legend.length < _maxRoutineLegend) {
+      legend.add(WidgetRoutineLegend(name: category, colorValue: color));
+    }
+  }
+  final coverage = overview.executionCoverage;
+  final executedDetail = overview.executionCount == 0
+      ? 'nenhum registro hoje'
+      : coverage == null
+      ? '${overview.executionCount} ${overview.executionCount == 1 ? 'registro' : 'registros'}'
+      : '${(coverage * 100).round()}% do planejado';
+  final plannedDetail =
+      '${overview.plannedBlockCount} '
+      '${overview.plannedBlockCount == 1 ? 'bloco' : 'blocos'} · '
+      '${(overview.plannedMinutes / 1440 * 100).round()}% do dia';
+  final statsLabel = [
+    '${_duration(overview.freeMinutes)} livres',
+    if (overview.remainingPlannedMinutes > 0)
+      '${_duration(overview.remainingPlannedMinutes)} por vir',
+    if (overview.conflictCount > 0)
+      '${overview.conflictCount} ${overview.conflictCount == 1 ? 'conflito' : 'conflitos'}',
+  ].join(' · ');
   final routine = WidgetRoutineList(
     items: [
       for (final item in routineItems.take(_maxRoutine))
@@ -569,20 +722,37 @@ WidgetSnapshot buildWidgetSnapshot({
           title: _clean(item.entry.title, 44),
           subtitle: _clean(
             [
-              item.entry.category,
+              item.entry.category.trim().isEmpty
+                  ? 'Sem categoria'
+                  : item.entry.category,
               switch (item.phase) {
-                HomeEntryPhase.live => 'agora',
-                HomeEntryPhase.upcoming => 'planejado',
-                HomeEntryPhase.past => 'horário passou',
-                HomeEntryPhase.realized => 'planejado',
+                HomeEntryPhase.live => 'até ${_clock(item.entry.endMinute)}',
+                HomeEntryPhase.upcoming => _duration(
+                  item.entry.durationMinutes,
+                ),
+                HomeEntryPhase.past => 'sem registro',
+                HomeEntryPhase.realized => _duration(
+                  item.entry.durationMinutes,
+                ),
               },
             ].where((value) => value.trim().isNotEmpty).join(' · '),
-            36,
+            40,
           ),
           isLive: item.phase == HomeEntryPhase.live,
+          isPast: item.phase == HomeEntryPhase.past,
+          colorValue: resolveCategoryColor(item.entry.category) & 0xFFFFFF,
         ),
     ],
     summary: routineSummary,
+    segments: [
+      ...plannedSegments.take(_maxRoutineSegments),
+      ...executedSegments,
+    ],
+    legend: legend,
+    plannedDetail: plannedDetail,
+    executedDetail: executedDetail,
+    statsLabel: statsLabel,
+    nowMinute: overview.nowMinute,
   );
 
   final progress = WidgetProgress(
@@ -621,6 +791,7 @@ WidgetSnapshot buildWidgetSnapshot({
     study: studySnapshot,
     agenda: agenda,
     routine: routine,
+    progression: progression,
   );
 }
 

@@ -6,6 +6,7 @@ import '../../core/database/orva_repository.dart';
 import '../../core/domain/orva_calculations.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
+import '../journey/gamification_feedback.dart';
 
 class GoalsPage extends ConsumerStatefulWidget {
   const GoalsPage({super.key});
@@ -94,7 +95,9 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                       onComplete: () async {
                         final current = _goals[index];
                         final next = (current['status'] as String) == 'completed' ? 'active' : 'completed';
-                        await ref.read(repositoryProvider).setGoalStatus(current['id'] as String, next);
+                        await runGamificationAction(context, ref, () async {
+                          await ref.read(repositoryProvider).setGoalStatus(current['id'] as String, next);
+                        });
                         await _load();
                       },
                       onArchive: () => _archive(_goals[index]),
@@ -124,7 +127,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
           for (final row in history.take(12))
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.trending_up, color: OrvaColors.primary),
+              leading: Icon(Icons.trending_up, color: OrvaColors.primary),
               title: Text('${doubleValue(row['progress_value']).round()}%'),
               subtitle: Text('${row['note']}'),
               trailing: Text(DateFormat('dd/MM/yy · HH:mm').format(DateTime.parse(row['recorded_at'] as String)), style: Theme.of(context).textTheme.bodySmall),
@@ -153,7 +156,7 @@ class _GoalCard extends StatelessWidget {
     final status = goal['status'] as String;
     return OrvaSurface(onTap: onTap, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: 40, height: 40, decoration: BoxDecoration(color: OrvaColors.primary.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.flag_outlined, color: OrvaColors.primary)),
+        Container(width: 40, height: 40, decoration: BoxDecoration(color: OrvaColors.primary.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(12)), child: Icon(Icons.flag_outlined, color: OrvaColors.primary)),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('${goal['title']}', style: Theme.of(context).textTheme.titleMedium),

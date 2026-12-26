@@ -743,7 +743,7 @@ class _ComparisonPageState extends ConsumerState<ComparisonPage> {
                   const SizedBox(height: 12),
                   GestureDetector(
                     onTap: _showMethodNote,
-                    child: const OrvaSurface(
+                    child: OrvaSurface(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -977,7 +977,7 @@ class _ScoreCard extends StatelessWidget {
                         if (alfredoFlex > 0)
                           Expanded(
                             flex: alfredoFlex,
-                            child: const ColoredBox(color: OrvaColors.primary),
+                            child: ColoredBox(color: OrvaColors.primary),
                           ),
                         if (betoFlex > 0)
                           Expanded(

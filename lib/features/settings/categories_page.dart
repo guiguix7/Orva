@@ -42,7 +42,7 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
         : RefreshIndicator(onRefresh: _load, child: ListView.separated(padding: const EdgeInsets.fromLTRB(20, 4, 20, 100), itemCount: _categories.length, separatorBuilder: (_, _) => const SizedBox(height: 8), itemBuilder: (context, index) {
           final category = _categories[index];
           return OrvaSurface(child: Row(children: [
-            Container(width: 38, height: 38, decoration: BoxDecoration(color: OrvaColors.primary.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(11)), child: const Icon(Icons.label_outline_rounded, color: OrvaColors.primary)),
+            Container(width: 38, height: 38, decoration: BoxDecoration(color: OrvaColors.primary.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(11)), child: Icon(Icons.label_outline_rounded, color: OrvaColors.primary)),
             const SizedBox(width: 12),
             Expanded(child: Text('${category['name']}', style: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600))),
             IconButton(tooltip: 'Renomear categoria', onPressed: () async { await showCategoryEditor(context, ref, category: category, scope: _scope); await _load(); }, icon: const Icon(Icons.edit_outlined)),

@@ -8,11 +8,13 @@ import 'package:intl/intl.dart';
 import '../../core/database/calendar_repository.dart';
 import '../../core/database/comparison_repository.dart';
 import '../../core/database/executions_repository.dart';
+import '../../core/database/gamification_repository.dart';
 import '../../core/database/habits_repository.dart';
 import '../../core/database/orva_repository.dart';
 import '../../core/database/study_repository.dart';
 import '../../core/domain/calendar_layout.dart';
 import '../../core/domain/comparison_scoring.dart';
+import '../../core/domain/gamification.dart';
 import '../../core/domain/home_dashboard.dart';
 import '../../core/domain/home_overview.dart';
 import '../../core/domain/orva_calculations.dart';
@@ -27,6 +29,8 @@ import '../executions/executions_page.dart';
 import '../goals/goals_page.dart';
 import '../habits/habits_page.dart';
 import '../hobbies/hobbies_page.dart';
+import '../journey/gamification_feedback.dart';
+import '../journey/journey_page.dart';
 import '../obligations/obligations_page.dart';
 import '../quotes/quotes_data.dart';
 import '../routine/routine_editor.dart';
@@ -74,8 +78,11 @@ class _HomePageState extends ConsumerState<HomePage> {
   );
   WeeklyActivity? _weekly;
   ComparisonDigest? _comparison;
+  GamificationState? _gamification;
   Set<String> _hiddenSections = const {};
+  List<HomeQuickAction> _quickActions = defaultHomeQuickActions;
   String? _error;
+  bool _showingMilestoneDialog = false;
 
   static const _sectionLabels = <String, String>{
     'week': 'Resumo da semana',
@@ -184,6 +191,8 @@ class _HomePageState extends ConsumerState<HomePage> {
         repo.studyMinutesByDay(from: habitWindowStart, to: day),
         repo.hobbyMinutesByDay(from: habitWindowStart, to: day),
         repo.getComparisonDigest(today: day),
+        repo.getSetting('home_quick_actions'),
+        repo.loadGamificationState(today: now),
       ]);
       final entries = (values[1] as List<CalendarEntry>).toList();
       final items = values[2] as List<Map<String, Object?>>;
@@ -224,9 +233,12 @@ class _HomePageState extends ConsumerState<HomePage> {
         _hiddenSections = _parseHiddenSections(values[6]);
         _weekly = weekly;
         _comparison = values[10] as ComparisonDigest;
+        _quickActions = parseHomeQuickActions(values[11]);
+        _gamification = values[12] as GamificationState;
         _loading = false;
         _error = null;
       });
+      _maybeCelebrateMilestone(values[12] as GamificationState);
     } catch (error, stackTrace) {
       OrvaDiagnostics.instance.recordException(
         error,
@@ -240,6 +252,52 @@ class _HomePageState extends ConsumerState<HomePage> {
         _error = 'Não foi possível carregar o seu dia agora. Seus registros continuam salvos neste aparelho.';
       });
     }
+  }
+
+  void _maybeCelebrateMilestone(GamificationState state) {
+    final milestone = state.pendingMilestone;
+    if (milestone == null || _showingMilestoneDialog || !mounted) return;
+    _showingMilestoneDialog = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) {
+        _showingMilestoneDialog = false;
+        return;
+      }
+      final faisca = state.celebrationStyleId == 'faisca';
+      await showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          icon: const Icon(
+            Icons.local_fire_department_rounded,
+            color: OrvaColors.terracotta,
+          ),
+          title: const Text('Marco da Chama'),
+          content: Text(
+            '${Gamification.milestoneLabel(milestone)} de constância. '
+            '${faisca ? 'Sua chama brilha um pouco mais hoje.' : 'Seu ritmo aparece aqui.'} '
+            'Sem pressa: o próximo passo já conta.',
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: const Text('Seguir'),
+            ),
+          ],
+        ),
+      );
+      try {
+        final updated = await ref
+            .read(repositoryProvider)
+            .markGamificationMilestoneSeen(milestone);
+        if (!mounted) return;
+        setState(() {
+          _gamification = updated;
+          _showingMilestoneDialog = false;
+        });
+      } catch (_) {
+        if (mounted) _showingMilestoneDialog = false;
+      }
+    });
   }
 
   Set<int> _parseActiveDays(Object? raw) {
@@ -291,50 +349,154 @@ class _HomePageState extends ConsumerState<HomePage> {
       showDragHandle: true,
       isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(
-              OrvaSpace.lg,
-              0,
-              OrvaSpace.lg,
-              OrvaSpace.lg,
-            ),
-            children: [
-              Text(
-                'Personalizar início',
-                style: Theme.of(context).textTheme.titleLarge,
+        builder: (context, setSheetState) {
+          final quickActions = _quickActions;
+          final hiddenActions = HomeQuickAction.values
+              .where((action) => !quickActions.contains(action))
+              .toList();
+
+          Future<void> saveQuickActions(List<HomeQuickAction> next) async {
+            if (next.isEmpty) return;
+            setState(() => _quickActions = List.unmodifiable(next));
+            setSheetState(() {});
+            await repo.setSetting(
+              'home_quick_actions',
+              jsonEncode([for (final action in next) action.name]),
+            );
+          }
+
+          void move(HomeQuickAction action, int delta) {
+            final index = quickActions.indexOf(action);
+            final target = index + delta;
+            if (index < 0 || target < 0 || target >= quickActions.length) {
+              return;
+            }
+            final next = [...quickActions];
+            next.removeAt(index);
+            next.insert(target, action);
+            unawaited(saveQuickActions(next));
+          }
+
+          return SafeArea(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(
+                OrvaSpace.lg,
+                0,
+                OrvaSpace.lg,
+                OrvaSpace.lg,
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Escolha quais resumos aparecem. O seu dia continua sempre visível.',
-                style: Theme.of(context).textTheme.bodyMedium
-                    ?.copyWith(color: OrvaColors.tertiaryText),
-              ),
-              const SizedBox(height: OrvaSpace.sm),
-              for (final entry in _sectionLabels.entries)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(entry.value),
-                  value: _sectionVisible(entry.key),
-                  onChanged: (visible) async {
-                    final next = {..._hiddenSections};
-                    if (visible) {
-                      next.remove(entry.key);
-                    } else {
-                      next.add(entry.key);
-                    }
-                    setState(() => _hiddenSections = next);
-                    setSheetState(() {});
-                    await repo.setSetting(
-                      'home_hidden_sections',
-                      jsonEncode(next.toList()..sort()),
-                    );
-                  },
+              children: [
+                Text(
+                  'Personalizar início',
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-            ],
-          ),
-        ),
+                const SizedBox(height: 4),
+                Text(
+                  'Escolha quais resumos aparecem. O seu dia continua sempre visível.',
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: OrvaColors.tertiaryText),
+                ),
+                const SizedBox(height: OrvaSpace.sm),
+                for (final entry in _sectionLabels.entries)
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(entry.value),
+                    value: _sectionVisible(entry.key),
+                    onChanged: (visible) async {
+                      final next = {..._hiddenSections};
+                      if (visible) {
+                        next.remove(entry.key);
+                      } else {
+                        next.add(entry.key);
+                      }
+                      setState(() => _hiddenSections = next);
+                      setSheetState(() {});
+                      await repo.setSetting(
+                        'home_hidden_sections',
+                        jsonEncode(next.toList()..sort()),
+                      );
+                    },
+                  ),
+                const Divider(height: 26),
+                Text(
+                  'Atalhos rápidos',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Escolha o que aparece na barra de ações e em qual ordem.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 6),
+                for (final action in quickActions)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(
+                      homeQuickActionIcon(action),
+                      size: 20,
+                      color: OrvaColors.primary,
+                    ),
+                    title: Text(homeQuickActionLabel(action)),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Mover para cima',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: quickActions.first == action
+                              ? null
+                              : () => move(action, -1),
+                          icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                        ),
+                        IconButton(
+                          tooltip: 'Mover para baixo',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: quickActions.last == action
+                              ? null
+                              : () => move(action, 1),
+                          icon: const Icon(
+                            Icons.arrow_downward_rounded,
+                            size: 18,
+                          ),
+                        ),
+                        Switch(
+                          value: true,
+                          onChanged: quickActions.length <= 1
+                              ? null
+                              : (_) => unawaited(
+                                  saveQuickActions(
+                                    quickActions
+                                        .where((item) => item != action)
+                                        .toList(),
+                                  ),
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
+                for (final action in hiddenActions)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(
+                      homeQuickActionIcon(action),
+                      size: 20,
+                      color: OrvaColors.tertiaryText,
+                    ),
+                    title: Text(homeQuickActionLabel(action)),
+                    trailing: Switch(
+                      value: false,
+                      onChanged: (_) => unawaited(
+                        saveQuickActions([...quickActions, action]),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -370,9 +532,17 @@ class _HomePageState extends ConsumerState<HomePage> {
     final id = item['id'] as String?;
     if (id == null) return;
     try {
-      await ref
-          .read(repositoryProvider)
-          .setOccurrenceItemCompleted(id, intValue(item['completed']) != 1);
+      await runGamificationAction(
+        context,
+        ref,
+        () async {
+          await ref
+              .read(repositoryProvider)
+              .setOccurrenceItemCompleted(id, intValue(item['completed']) != 1);
+        },
+        today: _now,
+        before: _gamification,
+      );
       await _load();
     } catch (error) {
       if (mounted) showOrvaError(context, error);
@@ -396,6 +566,10 @@ class _HomePageState extends ConsumerState<HomePage> {
         await _logHabit();
       case HomeQuickAction.calendar:
         await _openCalendar();
+      case HomeQuickAction.google:
+        await _openPage(
+          CalendarPage(initialDate: _now, openGoogleSheetOnStart: true),
+        );
     }
   }
 
@@ -468,9 +642,17 @@ class _HomePageState extends ConsumerState<HomePage> {
       return;
     }
     try {
-      await ref
-          .read(repositoryProvider)
-          .logHabit(habitId: selected.id, date: _now, quantity: quantity);
+      await runGamificationAction(
+        context,
+        ref,
+        () async {
+          await ref
+              .read(repositoryProvider)
+              .logHabit(habitId: selected.id, date: _now, quantity: quantity);
+        },
+        today: _now,
+        before: _gamification,
+      );
       await _load();
     } catch (error) {
       if (mounted) showOrvaError(context, error);
@@ -558,6 +740,13 @@ class _HomePageState extends ConsumerState<HomePage> {
                           ).format(_now),
                           isWeekend: _now.weekday >= 6,
                         ),
+                        if (_gamification != null) ...[
+                          const SizedBox(height: OrvaSpace.sm),
+                          ChamaStatusChip(
+                            state: _gamification!,
+                            onTap: () => _openPage(const JourneyPage()),
+                          ),
+                        ],
                         const SizedBox(height: OrvaSpace.lg),
                         if (wide)
                           Row(
@@ -619,9 +808,13 @@ class _HomePageState extends ConsumerState<HomePage> {
         onPlanDay: _planDay,
         onAddTask: _addTask,
         onOpenCalendar: _openCalendar,
+        heroStyle: _gamification?.heroStyleId ?? Gamification.freeHeroStyle,
       ),
       const SizedBox(height: 12),
-      HomeQuickActionBar(onAction: _handleQuickAction),
+      HomeQuickActionBar(
+        actions: _quickActions,
+        onAction: _handleQuickAction,
+      ),
       const SizedBox(height: OrvaSpace.lg),
       DayAllocationCard(
         categories: _plannedCategories(overview),

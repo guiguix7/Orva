@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../database/calendar_repository.dart';
+import '../database/gamification_repository.dart';
 import '../database/comparison_repository.dart';
 import '../database/habits_repository.dart';
 import '../database/orva_repository.dart';
@@ -12,6 +13,7 @@ import '../domain/comparison_scoring.dart';
 import '../domain/home_overview.dart';
 import '../domain/widget_snapshot.dart';
 import '../logging/orva_diagnostics.dart';
+import '../theme/orva_tokens.dart';
 import 'widget_bridge.dart';
 
 /// Loads the same projections the Home screen uses, then publishes a sanitized
@@ -25,10 +27,28 @@ class WidgetSyncService {
 
   final WidgetRef _ref;
   bool _running = false;
+  bool _refreshQueued = false;
 
   Future<void> refresh() async {
-    if (!OrvaWidgetBridge.isSupported || _running) return;
+    if (!OrvaWidgetBridge.isSupported) return;
+    if (_running) {
+      // A change that arrives during a refresh must not be dropped: publish
+      // one more snapshot as soon as the current one finishes.
+      _refreshQueued = true;
+      return;
+    }
     _running = true;
+    try {
+      do {
+        _refreshQueued = false;
+        await _refreshOnce();
+      } while (_refreshQueued);
+    } finally {
+      _running = false;
+    }
+  }
+
+  Future<void> _refreshOnce() async {
     try {
       final repo = _ref.read(repositoryProvider);
       final now = DateTime.now();
@@ -135,6 +155,23 @@ class WidgetSyncService {
         today: day,
       );
 
+      WidgetProgression? progression;
+      if (await repo.getSetting('widget_show_chama') == '1') {
+        final state = await repo.loadGamificationState(today: now);
+        final days = state.currentStreak;
+        final paused = state.pausedUntil != null;
+        final dayLabel = days == 1 ? '1 dia' : '$days dias';
+        progression = WidgetProgression(
+          chamaDays: days,
+          level: state.level,
+          active: state.todayState == 'active',
+          paused: paused,
+          label: paused
+              ? 'Chama pausada · $dayLabel'
+              : 'Chama · $dayLabel · Nível ${state.level}',
+        );
+      }
+
       final snapshot = buildWidgetSnapshot(
         now: now,
         locked: false,
@@ -152,6 +189,11 @@ class WidgetSyncService {
         comparison: summary,
         betoName: _profileName(profiles, 'beto', 'Beto'),
         alfredoName: _profileName(profiles, 'alfredo', 'Alfredo'),
+        // Same bright category colors the Home "Seu Dia" ribbon uses on its
+        // dark surface. Only opaque RGB is carried in the snapshot.
+        categoryColor: (category) =>
+            OrvaCategoryPalette.onDark(category).toARGB32() & 0xFFFFFF,
+        progression: progression,
       );
       await OrvaWidgetBridge.saveSnapshot(snapshot);
     } catch (error, stackTrace) {
@@ -164,8 +206,6 @@ class WidgetSyncService {
         module: 'home-widgets',
         severity: DiagnosticSeverity.warning,
       );
-    } finally {
-      _running = false;
     }
   }
 }
