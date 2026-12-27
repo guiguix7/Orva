@@ -183,8 +183,10 @@ Run the integration flow (create, read and delete a note):
 flutter test integration_test/app_flow_test.dart
 ```
 
-All commands are run from the repository root. Current releases are published on
-the [GitHub Releases page](https://github.com/guiguix7/Orva/releases).
+All commands are run from the repository root. Current releases are published on the
+[GitHub Releases page](https://github.com/guiguix7/Orva/releases). The web/PWA build is
+also published at <https://guiguix7.github.io/Orva/> for use in a browser, including
+on iPhone via Safari (Compartilhar → Adicionar à Tela de Início).
 
 ### Google Calendar (optional, free)
 
