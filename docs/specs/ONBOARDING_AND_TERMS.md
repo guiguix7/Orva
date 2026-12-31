@@ -1,6 +1,6 @@
 # Feature Specification — Onboarding, Initial Profile and Legal Acceptance
 
-Status: IMPLEMENTED in local version `4.2.0+15` (branch `feat/onboarding-terms`, not merged or published). Schema remains v8 and backup format remains v8.
+Status: IMPLEMENTED / VALIDATED — released as `v4.2.0` (version `4.2.0+15`, main commit `3468255`). Schema remains v8 and backup format remains v8.
 
 ## 1. Product model
 
@@ -85,4 +85,5 @@ No schema migration or backup format change:
 - `flutter build apk --debug --no-pub`: PASS.
 - `flutter build web --release --base-href /Orva/ --no-pub`: PASS.
 - Emulator QA (Android API 37, `Medium_Phone_API_37.0`): upgrade over 4.1.0+14 data showed only the terms gate, accepted, preserved existing data and opened Home; fresh install after `pm clear` showed the tour, questionnaire, terms gate, applied Ana/Feminino/32 anos/68.5 kg/Oceano, opened Home and persisted across relaunch; About and Perfil displayed the saved data and legal document links; no Flutter/FATAL exception in logcat.
+- Release `v4.2.0`: asset `Orva-4.2.0.apk`, GitHub release <https://github.com/guiguix7/Orva/releases/tag/v4.2.0>; CI validation run `52886972695` and Deploy web/PWA run `52886972524` succeeded; the release APK installed and rendered Home on the API 37 emulator.
 - Not verified: physical device, iOS/macOS/Linux/Windows native builds, live Google OAuth/Calendar API, screen-reader (TalkBack/VoiceOver) manual pass.
