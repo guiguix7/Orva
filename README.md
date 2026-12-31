@@ -57,7 +57,8 @@ The product follows a few non-negotiable principles:
 | **Android widgets** | Nine launcher widgets (Today, Tasks, Progress, Beto vs. Alfredo, Goals, Habits, Studies, Agenda, Routine) rendered from a sanitized, versioned snapshot. |
 | **Missions & progression** | Manual and record-integrated missions, local XP ledger, levels, Chama streaks, cosmetic unlockables and optional local reminders. |
 | **Backup & lock** | Versioned JSON export/import inside a transaction, local PIN/biometric lock and sanitized diagnostics. |
-| **About Orva** | `Mais → Sobre o Orva`: current version, expandable release notes, automatic web-update explanation, GitHub repository link, web/PWA link and credits (developed by Guilherme Andraz), with entrance and expand animations that respect reduce-motion settings. |
+| **About Orva** | `Mais → Sobre o Orva`: current version, expandable release notes, automatic web-update explanation, GitHub repository link, web/PWA link, legal documents (Termos de Uso and Política de Privacidade) and credits (developed by Guilherme Andraz), with entrance and expand animations that respect reduce-motion settings. |
+| **Onboarding & terms** | First launch presents a 5-step guided tour of the main areas, an optional questionnaire (display name, age, weight, gender and one of the five free accent colors) and the Terms of Use/Privacy Policy with a required acceptance checkbox before the app unlocks. Existing users without acceptance see only the terms gate, without touching their records. Legal documents can be reopened anytime from `Mais → Sobre o Orva`. |
 
 > Android launcher widgets, alternative launcher icons and local reminders are
 > Android-only. Web, iPhone, macOS, Linux and Windows run the same local-first
@@ -247,6 +248,7 @@ and revokes cached tokens.
 
 ### Personalization and shortcuts
 
+- **First-run color:** the onboarding questionnaire offers the five free palettes and applies the chosen accent immediately after the terms are accepted. Other palettes stay locked behind progression.
 - **Accent palettes:** Settings → Aparência offers five local accents
   (Esmeralda, Terracota, Ouro, Oceano and Ameixa) applied to buttons, charts,
   calendar highlights and brand surfaces. Theme mode stays independent (light,
@@ -287,6 +289,8 @@ lib/
 │   ├── comparison/           # Beto vs. Alfredo
 │   ├── executions/ countdowns/
 │   ├── obligations/          # recurring obligations and exceptions
+│   ├── onboarding/           # first-run tour, questionnaire, legal docs and gate
+│   ├── about/                # About Orva and legal document links
 │   └── settings/ profile/ security/
 android/                      # Android host, widgets, layouts and resources
 ios/                          # iOS Runner, Xcode project and Orva icons
@@ -305,6 +309,7 @@ assets/branding/              # vector logo and mark
 
 - Data lives in a **local SQLite database** on the device. There is no account
   requirement, cloud sync or telemetry in the core flows.
+- First-run onboarding data (display name, age, weight, gender and chosen free accent color) and the accepted legal version are stored locally as normal settings/weight records and included in user-exported backups. Accepting the terms happens entirely on the device and sends nothing to a server.
 - Journal, notes, health, nutrition and behavioral records are never written to
   logs, widgets or notifications.
 - Google Calendar is opt-in. Only after the user connects does Orva read events

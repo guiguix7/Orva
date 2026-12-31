@@ -11,6 +11,13 @@ Orva is designed to be private by default. Personal data stays on the device unl
 - No notes, journal entries, goals, habits or personal records are sent to external services.
 - Firebase initialization is optional and local-first; the app works without network access.
 
+## Onboarding, profile and legal acceptance
+
+- The optional first-run questionnaire stores the display name, age, gender and chosen free accent color as local settings; when a weight is provided, it creates one local weight record with the note "Informado no início do app".
+- The accepted Terms of Use version and onboarding completion flag are stored in local settings. Acceptance happens entirely on the device, requires no account and makes no network request.
+- These settings and records are included in user-exported backups and are not sent to external services.
+- The Terms of Use and Privacy Policy are bundled with the app and can be read offline from the onboarding screen and from **Mais → Sobre o Orva**.
+
 ## Data storage
 
 - All application data is stored in a local SQLite database on the device.
@@ -50,6 +57,7 @@ Orva is designed to be private by default. Personal data stays on the device unl
 
 - Users can export and import backups at any time.
 - Users can enable or disable the PIN lock and biometrics.
+- Users can edit profile fields and weight records in **Perfil**, change the accent palette in **Configurações** and review the legal documents at any time in **Mais → Sobre o Orva**.
 - Deleting records requires confirmation for destructive actions.
 
 ## Contact

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/database/gamification_repository.dart';
 import 'core/database/orva_repository.dart';
+import 'core/domain/onboarding.dart';
 import 'core/logging/orva_diagnostics.dart';
 import 'core/platform/app_icon_bridge.dart';
 import 'core/platform/reminder_service.dart';
@@ -22,6 +23,8 @@ import 'features/goals/goals_page.dart';
 import 'features/habits/habits_page.dart';
 import 'features/home/home_page.dart';
 import 'features/more/more_page.dart';
+import 'features/onboarding/onboarding_page.dart';
+import 'features/onboarding/onboarding_state.dart';
 import 'features/routine/weekly_routine_page.dart';
 import 'features/security/lock_screen.dart';
 import 'features/studies/study_page.dart';
@@ -69,6 +72,10 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
   Future<void> _bootstrapWidgets() async {
     try {
       await ref.read(databaseReadyProvider.future);
+      final gate = await ref.read(onboardingGateProvider.future);
+      // Onboarding and terms acceptance must finish before progression or
+      // widget work writes anything or routes the user into the app.
+      if (gate.access != OnboardingAccess.ready) return;
       await _reconcileProgression();
       await _widgetSync.refresh();
       final route = await OrvaWidgetBridge.consumeInitialRoute();
@@ -108,10 +115,31 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
   }
 
   bool get _routesAllowed {
+    final gate = ref.read(onboardingGateProvider).asData?.value;
+    if (gate?.access != OnboardingAccess.ready) return false;
     final lock = ref.read(lockEnabledProvider);
     final enabled = lock.asData?.value;
     if (enabled == null) return false;
     return !enabled || _unlockedThisSession;
+  }
+
+  void _handleOnboardingCompleted() {
+    unawaited(_bootstrapWidgets());
+  }
+
+  Future<bool> _isOnboardingReady() async {
+    try {
+      final gate = await ref.read(onboardingGateProvider.future);
+      return gate.access == OnboardingAccess.ready;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _syncInBackground({required bool reconcile}) async {
+    if (!await _isOnboardingReady()) return;
+    if (reconcile) await _reconcileProgression();
+    await _widgetSync.refresh();
   }
 
   void _schedulePendingRoute() {
@@ -156,15 +184,14 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
       setState(() => _now = DateTime.now());
-      unawaited(_reconcileProgression());
-      unawaited(_widgetSync.refresh());
+      unawaited(_syncInBackground(reconcile: true));
       _schedulePendingRoute();
     }
     if (state == AppLifecycleState.paused && mounted) {
       // Ao voltar do segundo plano, a tela de bloqueio reaparece se o
       // bloqueio estiver ativo (checado de novo no build via lockEnabledProvider).
       setState(() => _unlockedThisSession = false);
-      unawaited(_widgetSync.refresh());
+      unawaited(_syncInBackground(reconcile: false));
     }
   }
 
@@ -175,6 +202,25 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
     _widgetRoutes?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Widget _buildUnlockedContent() {
+    if (_unlockedThisSession) return MainShell(key: _shellKey);
+    return ref
+        .watch(lockEnabledProvider)
+        .when(
+          data: (lockEnabled) => lockEnabled
+              ? LockScreen(
+                  onUnlocked: () {
+                    setState(() => _unlockedThisSession = true);
+                    _schedulePendingRoute();
+                  },
+                )
+              : MainShell(key: _shellKey),
+          loading: () => const _LoadingScreen(),
+          // Falha ao ler a preferência de bloqueio não deve trancar o usuário fora do app.
+          error: (error, stack) => MainShell(key: _shellKey),
+        );
   }
 
   @override
@@ -202,22 +248,23 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
       darkTheme: buildOrvaDarkTheme(),
       themeMode: themeMode,
       home: ready.when(
-        data: (_) => _unlockedThisSession
-            ? MainShell(key: _shellKey)
-            : ref
-                  .watch(lockEnabledProvider)
-                  .when(
-                    data: (lockEnabled) => lockEnabled
-                        ? LockScreen(
-                            onUnlocked: () {
-                              setState(() => _unlockedThisSession = true);
-                              _schedulePendingRoute();
-                            },
-                          )
-                        : MainShell(key: _shellKey),
-                    loading: () => const _LoadingScreen(),
-                    error: (error, stack) => MainShell(key: _shellKey), // Falha ao ler a preferência de bloqueio não deve trancar o usuário fora do app.
-                  ),
+        data: (_) => ref
+            .watch(onboardingGateProvider)
+            .when(
+              data: (gate) => switch (gate.access) {
+                OnboardingAccess.onboarding => OnboardingFlow(
+                  mode: OnboardingFlowMode.full,
+                  onCompleted: _handleOnboardingCompleted,
+                ),
+                OnboardingAccess.termsOnly => OnboardingFlow(
+                  mode: OnboardingFlowMode.termsOnly,
+                  onCompleted: _handleOnboardingCompleted,
+                ),
+                OnboardingAccess.ready => _buildUnlockedContent(),
+              },
+              loading: () => const _LoadingScreen(),
+              error: (error, stack) => _StartupError(error: error),
+            ),
         loading: () => const _LoadingScreen(),
         error: (error, stack) => _StartupError(error: error),
       ),

@@ -1,8 +1,8 @@
 /// Informações públicas do Orva usadas na área "Sobre o Orva".
 ///
 /// Mantenha [orvaVersion] igual à versão em `pubspec.yaml` e à release atual.
-const String orvaVersion = '4.1.0+14';
-const String orvaVersionName = '4.1.0';
+const String orvaVersion = '4.2.0+15';
+const String orvaVersionName = '4.2.0';
 const String orvaAuthorName = 'Guilherme Andraz';
 const String orvaRepoUrl = 'https://github.com/guiguix7/Orva';
 const String orvaWebUrl = 'https://guiguix7.github.io/Orva/';
@@ -23,6 +23,17 @@ class OrvaReleaseNote {
 }
 
 const List<OrvaReleaseNote> orvaReleaseNotes = [
+  OrvaReleaseNote(
+    version: '4.2.0',
+    date: '31/12/2026',
+    title: 'Tutorial, perfil inicial e termos',
+    items: [
+      'Tour guiado para novos usuários com as principais áreas do app.',
+      'Questionário inicial opcional: nome, idade, peso, gênero e cor do app.',
+      'Termos de Uso e Política de Privacidade com aceite obrigatório antes de usar o app.',
+      'Documentos legais disponíveis depois em Mais → Sobre o Orva.',
+    ],
+  ),
   OrvaReleaseNote(
     version: '4.1.0',
     date: '31/12/2026',

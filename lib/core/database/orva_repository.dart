@@ -5,7 +5,10 @@ import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_database.dart';
+import '../domain/gamification.dart';
+import '../domain/onboarding.dart';
 import '../domain/orva_calculations.dart';
+import '../domain/profile_options.dart';
 import '../logging/orva_diagnostics.dart';
 
 final databaseProvider = Provider<AppDatabase>((ref) {
@@ -1369,6 +1372,7 @@ final class OrvaRepository {
     'profile_birth_date',
     'profile_height_cm',
     'profile_gender',
+    'profile_age_years',
   ];
 
   Future<Map<String, String?>> getProfile() async {
@@ -1389,6 +1393,107 @@ final class OrvaRepository {
       heightCm == null ? '' : heightCm.toString(),
     );
     await setSetting('profile_gender', gender ?? '');
+  }
+
+  // ===========================================================================
+  // Onboarding, termos de uso e política de privacidade (local). O aceite é
+  // uma versão local; não há backend nem envio de dados para aceitar.
+  // ===========================================================================
+  Future<OnboardingGate> getOnboardingGate() async {
+    final accepted = await getSetting(termsAcceptedSettingKey);
+    if (accepted == orvaTermsVersion) {
+      return const OnboardingGate(OnboardingAccess.ready);
+    }
+    final completed = (await getSetting(onboardingCompletedSettingKey)) == '1';
+    final hasData = completed || await hasExistingUserData();
+    return OnboardingGate(
+      hasData ? OnboardingAccess.termsOnly : OnboardingAccess.onboarding,
+    );
+  }
+
+  /// True when the local database already contains user content or profile
+  /// settings. Fresh installs have no rows, so they receive the full tour.
+  Future<bool> hasExistingUserData() async {
+    for (final table in _backupTables) {
+      if (table == 'settings') continue;
+      final result = await db
+          .customSelect('SELECT 1 AS found FROM $table LIMIT 1')
+          .get();
+      if (result.isNotEmpty) return true;
+    }
+    final profile = await getProfile();
+    if (profile.values.any(
+      (value) => value != null && value.trim().isNotEmpty,
+    )) {
+      return true;
+    }
+    final userName = await getSetting('user_name');
+    return userName != null && userName.trim().isNotEmpty;
+  }
+
+  /// Saves the first-run questionnaire and terms acceptance in one transaction.
+  Future<void> completeOnboarding({
+    required String name,
+    required int? ageYears,
+    required double? weightKg,
+    required String? gender,
+    required String accentPaletteId,
+    required String termsVersion,
+  }) async {
+    final cleanName = name.trim();
+    if (cleanName.length > 80) {
+      throw ArgumentError('O nome deve ter no máximo 80 caracteres.');
+    }
+    if (ageYears != null && (ageYears < 1 || ageYears > 120)) {
+      throw ArgumentError('Informe uma idade entre 1 e 120 anos.');
+    }
+    if (weightKg != null &&
+        (!weightKg.isFinite || weightKg <= 0 || weightKg > 1000)) {
+      throw ArgumentError('Informe um peso válido em kg.');
+    }
+    final cleanGender = gender?.trim() ?? '';
+    if (cleanGender.isNotEmpty && !orvaGenderOptions.contains(cleanGender)) {
+      throw ArgumentError('Gênero inválido.');
+    }
+    final paletteId = accentPaletteId.trim();
+    if (!Gamification.isFreePalette(paletteId)) {
+      throw ArgumentError('Escolha uma cor disponível.');
+    }
+    final cleanTermsVersion = termsVersion.trim();
+    if (cleanTermsVersion.isEmpty) {
+      throw ArgumentError('Versão dos termos inválida.');
+    }
+    await db.transaction(() async {
+      await setSetting('user_name', cleanName);
+      await setSetting('profile_name', cleanName);
+      await setSetting(
+        'profile_age_years',
+        ageYears == null ? '' : '$ageYears',
+      );
+      await setSetting('profile_gender', cleanGender);
+      if (weightKg != null) {
+        await saveWeightEntry(
+          measuredAt: DateTime.now(),
+          weightKg: weightKg,
+          note: 'Informado no início do app',
+        );
+      }
+      await setSetting('accent_palette', paletteId);
+      await setSetting(termsAcceptedSettingKey, cleanTermsVersion);
+      await setSetting(onboardingCompletedSettingKey, '1');
+    });
+  }
+
+  /// Registers acceptance for an existing user without touching their records.
+  Future<void> acceptTerms({required String termsVersion}) async {
+    final cleanTermsVersion = termsVersion.trim();
+    if (cleanTermsVersion.isEmpty) {
+      throw ArgumentError('Versão dos termos inválida.');
+    }
+    await db.transaction(() async {
+      await setSetting(termsAcceptedSettingKey, cleanTermsVersion);
+      await setSetting(onboardingCompletedSettingKey, '1');
+    });
   }
 
   /// Idade em anos completos na data de referência (padrão: hoje). Retorna

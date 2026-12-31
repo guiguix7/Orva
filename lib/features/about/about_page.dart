@@ -6,6 +6,8 @@ import '../../core/app_info.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/theme/orva_tokens.dart';
 import '../../core/widgets/orva_widgets.dart';
+import '../onboarding/legal_document_page.dart';
+import '../onboarding/legal_documents.dart';
 
 typedef OrvaLinkOpener = Future<bool> Function(Uri uri);
 
@@ -77,6 +79,14 @@ class _AboutPageState extends State<AboutPage>
     );
   }
 
+  Future<void> _openLegalDocument(OrvaLegalDocument document) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LegalDocumentPage(document: document),
+      ),
+    );
+  }
+
   Future<void> _copyLink(String label, String url) async {
     try {
       await Clipboard.setData(ClipboardData(text: url));
@@ -115,6 +125,15 @@ class _AboutPageState extends State<AboutPage>
               _Reveal(
                 animation: _entrance,
                 index: 2,
+                child: _LegalDocsCard(
+                  onOpenTerms: () => _openLegalDocument(orvaTermsDocument),
+                  onOpenPrivacy: () => _openLegalDocument(orvaPrivacyPolicy),
+                ),
+              ),
+              const SizedBox(height: 22),
+              _Reveal(
+                animation: _entrance,
+                index: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -142,7 +161,7 @@ class _AboutPageState extends State<AboutPage>
               const SizedBox(height: 22),
               _Reveal(
                 animation: _entrance,
-                index: 3,
+                index: 4,
                 child: _RepoCard(
                   onOpen: () => _openLink(orvaRepoUrl),
                   onCopy: () => _copyLink('Link do repositório', orvaRepoUrl),
@@ -151,7 +170,7 @@ class _AboutPageState extends State<AboutPage>
               const SizedBox(height: 22),
               _Reveal(
                 animation: _entrance,
-                index: 4,
+                index: 5,
                 child: _CreditsCard(
                   onOpenAuthor: () => _openLink(orvaAuthorUrl),
                 ),
@@ -564,6 +583,99 @@ class _ReleaseNoteCardState extends State<_ReleaseNoteCard> {
                 : const SizedBox(width: double.infinity),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LegalDocsCard extends StatelessWidget {
+  const _LegalDocsCard({
+    required this.onOpenTerms,
+    required this.onOpenPrivacy,
+  });
+
+  final VoidCallback onOpenTerms;
+  final VoidCallback onOpenPrivacy;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Documentos legais',
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'Termos de Uso e Política de Privacidade do Orva.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 12),
+        OrvaSurface(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              _LegalRow(
+                icon: Icons.gavel_outlined,
+                title: orvaTermsDocument.title,
+                subtitle: 'Versão ${orvaTermsDocument.version}',
+                onTap: onOpenTerms,
+              ),
+              const Divider(height: 1),
+              _LegalRow(
+                icon: Icons.privacy_tip_outlined,
+                title: orvaPrivacyPolicy.title,
+                subtitle: 'Versão ${orvaPrivacyPolicy.version}',
+                onTap: onOpenPrivacy,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LegalRow extends StatelessWidget {
+  const _LegalRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, color: OrvaColors.primary, size: 21),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: OrvaColors.tertiaryText,
+            ),
+          ],
+        ),
       ),
     );
   }
