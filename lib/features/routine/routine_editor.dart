@@ -6,6 +6,16 @@ import '../../core/database/orva_repository.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
 
+const _shortWeekdayNames = <int, String>{
+  1: 'Seg',
+  2: 'Ter',
+  3: 'Qua',
+  4: 'Qui',
+  5: 'Sex',
+  6: 'Sáb',
+  7: 'Dom',
+};
+
 /// Routine block editor shared by the calendar, Home and any other entry point.
 /// It always persists through OrvaRepository.saveRoutineBlock, so the calendar
 /// never owns a second copy of the schedule.
@@ -29,10 +39,13 @@ Future<bool?> showRoutineEditor(
   );
   final startDefault = initialStartMinute ?? 9 * 60;
   String blockKind = block?['block_kind'] as String? ?? initialBlockKind;
-  int weekday = intValue(
+  final weekday = intValue(
     block?['weekday'],
     initialWeekday ?? (initialDate ?? DateTime.now()).weekday,
   );
+  final selectedWeekdays = <int>{
+    if (weekday >= 1 && weekday <= 7) weekday else 1,
+  };
   DateTime? selectedDate = block?['specific_date'] == null
       ? initialDate ?? DateTime.now()
       : DateTime.tryParse(block!['specific_date'] as String);
@@ -58,233 +71,308 @@ Future<bool?> showRoutineEditor(
     builder: (dialogContext) {
       dialogRoute ??= ModalRoute.of(dialogContext);
       return StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: Text(
-          block == null || duplicate ? 'Novo bloco de rotina' : 'Editar bloco',
-        ),
-        content: SizedBox(
-          width: 450,
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: title,
-                    autofocus: true,
-                    decoration: const InputDecoration(labelText: 'Atividade *'),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Informe uma atividade.'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: category,
-                    decoration: const InputDecoration(
-                      labelText: 'Categoria personalizada',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: blockKind,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Tipo de bloco',
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'weekday',
-                        child: Text('Toda semana (repete no dia escolhido)'),
+        builder: (context, setState) => AlertDialog(
+          title: Text(
+            block == null || duplicate
+                ? 'Novo bloco de rotina'
+                : 'Editar bloco',
+          ),
+          content: SizedBox(
+            width: 450,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextFormField(
+                      controller: title,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Atividade *',
                       ),
-                      DropdownMenuItem(
-                        value: 'date',
-                        child: Text('Somente nesta data'),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Informe uma atividade.'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: category,
+                      decoration: const InputDecoration(
+                        labelText: 'Categoria personalizada',
                       ),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => blockKind = value ?? 'weekday'),
-                  ),
-                  const SizedBox(height: 12),
-                  if (blockKind == 'weekday')
-                    DropdownButtonFormField<int>(
-                      initialValue: weekday,
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: blockKind,
                       isExpanded: true,
                       decoration: const InputDecoration(
-                        labelText: 'Repete toda semana em',
+                        labelText: 'Tipo de bloco',
                       ),
                       items: const [
                         DropdownMenuItem(
-                          value: 1,
-                          child: Text('Segunda-feira'),
+                          value: 'weekday',
+                          child: Text('Toda semana (escolha vários dias)'),
                         ),
-                        DropdownMenuItem(value: 2, child: Text('Terça-feira')),
-                        DropdownMenuItem(value: 3, child: Text('Quarta-feira')),
-                        DropdownMenuItem(value: 4, child: Text('Quinta-feira')),
-                        DropdownMenuItem(value: 5, child: Text('Sexta-feira')),
-                        DropdownMenuItem(value: 6, child: Text('Sábado')),
-                        DropdownMenuItem(value: 7, child: Text('Domingo')),
+                        DropdownMenuItem(
+                          value: 'date',
+                          child: Text('Somente nesta data'),
+                        ),
                       ],
                       onChanged: (value) =>
-                          setState(() => weekday = value ?? weekday),
-                    )
-                  else
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        final date = await showDatePicker(
-                          context: context,
-                          initialDate: selectedDate ?? DateTime.now(),
-                          firstDate: DateTime(2000),
-                          lastDate: DateTime(2100),
-                        );
-                        if (date != null) setState(() => selectedDate = date);
-                      },
-                      icon: const Icon(Icons.calendar_month_outlined),
-                      label: Text(
-                        selectedDate == null
-                            ? 'Selecionar data'
-                            : DateFormat('dd/MM/yyyy').format(selectedDate!),
-                      ),
+                          setState(() => blockKind = value ?? 'weekday'),
                     ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _TimeButton(
-                          label: 'Início',
-                          value: startTime,
-                          onChanged: (value) =>
-                              setState(() => startTime = value),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _TimeButton(
-                          label: 'Fim',
-                          value: endTime,
-                          onChanged: (value) => setState(() => endTime = value),
+                    if (blockKind == 'date') ...[
+                      const SizedBox(height: 4),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Para repetir em vários dias, escolha “Toda semana”.',
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 6),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Duração: ${formatMinutes((endTime.hour * 60 + endTime.minute) - (startTime.hour * 60 + startTime.minute))} (calculada pelos horários)',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String?>(
-                    initialValue: goalId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Meta vinculada (opcional)',
-                    ),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('Nenhuma'),
+                    const SizedBox(height: 12),
+                    if (blockKind == 'weekday') ...[
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Dias da semana *',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
                       ),
-                      ...goals.map(
-                        (g) => DropdownMenuItem<String?>(
-                          value: g['id'] as String,
-                          child: Text(
-                            '${g['title']}',
-                            overflow: TextOverflow.ellipsis,
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final day in _shortWeekdayNames.keys)
+                            FilterChip(
+                              label: Text(_shortWeekdayNames[day]!),
+                              selected: selectedWeekdays.contains(day),
+                              showCheckmark: false,
+                              visualDensity: VisualDensity.compact,
+                              onSelected: (selected) => setState(() {
+                                if (selected) {
+                                  selectedWeekdays.add(day);
+                                } else if (selectedWeekdays.length > 1) {
+                                  selectedWeekdays.remove(day);
+                                }
+                              }),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            label: const Text('Seg a Sex'),
+                            onPressed: () => setState(() {
+                              selectedWeekdays
+                                ..clear()
+                                ..addAll(const [1, 2, 3, 4, 5]);
+                            }),
+                          ),
+                          ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            label: const Text('Todos os dias'),
+                            onPressed: () => setState(() {
+                              selectedWeekdays
+                                ..clear()
+                                ..addAll(const [1, 2, 3, 4, 5, 6, 7]);
+                            }),
+                          ),
+                        ],
+                      ),
+                    ] else
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          final date = await showDatePicker(
+                            context: context,
+                            initialDate: selectedDate ?? DateTime.now(),
+                            firstDate: DateTime(2000),
+                            lastDate: DateTime(2100),
+                          );
+                          if (date != null) setState(() => selectedDate = date);
+                        },
+                        icon: const Icon(Icons.calendar_month_outlined),
+                        label: Text(
+                          selectedDate == null
+                              ? 'Selecionar data'
+                              : DateFormat('dd/MM/yyyy').format(selectedDate!),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _TimeButton(
+                            label: 'Início',
+                            value: startTime,
+                            onChanged: (value) =>
+                                setState(() => startTime = value),
                           ),
                         ),
-                      ),
-                    ],
-                    onChanged: (value) => setState(() => goalId = value),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String?>(
-                    initialValue: hobbyId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Hobby vinculado (opcional)',
-                    ),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('Nenhum'),
-                      ),
-                      ...hobbies.map(
-                        (h) => DropdownMenuItem<String?>(
-                          value: h['id'] as String,
-                          child: Text(
-                            '${h['name']}',
-                            overflow: TextOverflow.ellipsis,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _TimeButton(
+                            label: 'Fim',
+                            value: endTime,
+                            onChanged: (value) =>
+                                setState(() => endTime = value),
                           ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Duração: ${formatMinutes((endTime.hour * 60 + endTime.minute) - (startTime.hour * 60 + startTime.minute))} (calculada pelos horários)',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
-                    ],
-                    onChanged: (value) => setState(() => hobbyId = value),
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: template,
-                    decoration: const InputDecoration(
-                      labelText: 'Nome do modelo semanal (opcional)',
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Blocos sobrepostos serão avisados, não bloqueados automaticamente.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String?>(
+                      initialValue: goalId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Meta vinculada (opcional)',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Nenhuma'),
+                        ),
+                        ...goals.map(
+                          (g) => DropdownMenuItem<String?>(
+                            value: g['id'] as String,
+                            child: Text(
+                              '${g['title']}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) => setState(() => goalId = value),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String?>(
+                      initialValue: hobbyId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Hobby vinculado (opcional)',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Nenhum'),
+                        ),
+                        ...hobbies.map(
+                          (h) => DropdownMenuItem<String?>(
+                            value: h['id'] as String,
+                            child: Text(
+                              '${h['name']}',
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) => setState(() => hobbyId = value),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: template,
+                      decoration: const InputDecoration(
+                        labelText: 'Nome do modelo semanal (opcional)',
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Blocos sobrepostos serão avisados, não bloqueados automaticamente.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
+                final start = startTime.hour * 60 + startTime.minute;
+                final end = endTime.hour * 60 + endTime.minute;
+                if (end <= start) {
+                  showOrvaError(
+                    dialogContext,
+                    'O horário final deve ser posterior ao inicial.',
+                  );
+                  return;
+                }
+                if (blockKind == 'weekday' && selectedWeekdays.isEmpty) {
+                  showOrvaError(
+                    dialogContext,
+                    'Selecione ao menos um dia da semana.',
+                  );
+                  return;
+                }
+                try {
+                  if (blockKind == 'weekday') {
+                    await repo.saveRoutineBlockOnDays(
+                      id: block == null || duplicate
+                          ? null
+                          : block['id'] as String?,
+                      title: title.text,
+                      category: category.text,
+                      startMinute: start,
+                      endMinute: end,
+                      weekdays: selectedWeekdays.toList()..sort(),
+                      templateName: template.text,
+                      goalId: goalId,
+                      hobbyId: hobbyId,
+                    );
+                  } else {
+                    await repo.saveRoutineBlock(
+                      id: block == null || duplicate
+                          ? null
+                          : block['id'] as String,
+                      title: title.text,
+                      category: category.text,
+                      startMinute: start,
+                      endMinute: end,
+                      blockKind: blockKind,
+                      weekday: null,
+                      specificDate: repo.dateKey(
+                        selectedDate ?? DateTime.now(),
+                      ),
+                      templateName: template.text,
+                      goalId: goalId,
+                      hobbyId: hobbyId,
+                    );
+                  }
+                  if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                } catch (error) {
+                  if (dialogContext.mounted)
+                    showOrvaError(dialogContext, error);
+                }
+              },
+              child: const Text('Salvar bloco'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              final start = startTime.hour * 60 + startTime.minute;
-              final end = endTime.hour * 60 + endTime.minute;
-              if (end <= start) {
-                showOrvaError(
-                  dialogContext,
-                  'O horário final deve ser posterior ao inicial.',
-                );
-                return;
-              }
-              try {
-                await repo.saveRoutineBlock(
-                  id: block == null || duplicate ? null : block['id'] as String,
-                  title: title.text,
-                  category: category.text,
-                  startMinute: start,
-                  endMinute: end,
-                  blockKind: blockKind,
-                  weekday: blockKind == 'weekday' ? weekday : null,
-                  specificDate: blockKind == 'date'
-                      ? repo.dateKey(selectedDate ?? DateTime.now())
-                      : null,
-                  templateName: template.text,
-                  goalId: goalId,
-                  hobbyId: hobbyId,
-                );
-                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
-              } catch (error) {
-                if (dialogContext.mounted) showOrvaError(dialogContext, error);
-              }
-            },
-            child: const Text('Salvar bloco'),
-          ),
-        ],
-      ),
       );
     },
   );
@@ -477,10 +565,11 @@ Future<bool?> showRoutineTemplatesDialog(
   );
 }
 
-Future<String?> _askRoutineTemplateName(BuildContext context) => showDialog<String>(
-  context: context,
-  builder: (_) => const _RoutineTemplateNameDialog(),
-);
+Future<String?> _askRoutineTemplateName(BuildContext context) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => const _RoutineTemplateNameDialog(),
+    );
 
 class _RoutineTemplateNameDialog extends StatefulWidget {
   const _RoutineTemplateNameDialog();

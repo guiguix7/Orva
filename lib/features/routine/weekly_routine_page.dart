@@ -7,6 +7,7 @@ import '../../core/database/orva_repository.dart';
 import '../../core/platform/widget_sync.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/theme/orva_tokens.dart';
+import '../../core/widgets/orva_skeleton.dart';
 import '../../core/widgets/orva_widgets.dart';
 import 'routine_editor.dart';
 
@@ -173,7 +174,10 @@ class _WeeklyRoutinePageState extends ConsumerState<WeeklyRoutinePage> {
       ),
       body: SafeArea(
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const OrvaListSkeleton(
+                itemCount: 4,
+                padding: EdgeInsets.fromLTRB(20, 4, 20, 112),
+              )
             : RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(

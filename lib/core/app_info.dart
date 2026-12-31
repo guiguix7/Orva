@@ -1,0 +1,58 @@
+/// Informações públicas do Orva usadas na área "Sobre o Orva".
+///
+/// Mantenha [orvaVersion] igual à versão em `pubspec.yaml` e à release atual.
+const String orvaVersion = '4.1.0+14';
+const String orvaVersionName = '4.1.0';
+const String orvaAuthorName = 'Guilherme Andraz';
+const String orvaRepoUrl = 'https://github.com/guiguix7/Orva';
+const String orvaWebUrl = 'https://guiguix7.github.io/Orva/';
+const String orvaAuthorUrl = 'https://github.com/guiguix7';
+
+class OrvaReleaseNote {
+  const OrvaReleaseNote({
+    required this.version,
+    required this.date,
+    required this.title,
+    required this.items,
+  });
+
+  final String version;
+  final String date;
+  final String title;
+  final List<String> items;
+}
+
+const List<OrvaReleaseNote> orvaReleaseNotes = [
+  OrvaReleaseNote(
+    version: '4.1.0',
+    date: '31/12/2026',
+    title: 'Agenda em destaque e rotina em vários dias',
+    items: [
+      'Agenda agora fica na barra inferior, ao lado de Hoje.',
+      'Editor de rotina permite marcar vários dias de uma vez, com atalhos "Seg a Sex" e "Todos os dias".',
+      'Carregamento com skeleton no início e nas telas principais.',
+      'Correções na atualização da aba Metas, da Agenda e em checklists com dias inválidos.',
+      'Nova área "Sobre o Orva" com novidades, animações, créditos e link do GitHub.',
+      'Publicação automática da versão web/PWA a cada envio para a branch main.',
+    ],
+  ),
+  OrvaReleaseNote(
+    version: '4.0.1',
+    date: '31/12/2026',
+    title: 'Correção de abertura no Android',
+    items: [
+      'Corrigido o crash na abertura do APK release causado pela remoção de classes pelo R8.',
+      'Web/PWA publicada em guiguix7.github.io/Orva.',
+    ],
+  ),
+  OrvaReleaseNote(
+    version: '4.0.0',
+    date: '26/12/2026',
+    title: 'Chama, XP, missões e mais',
+    items: [
+      'Chama, níveis, XP, escudos, pausas e conquistas locais.',
+      'Missões manuais e integradas aos registros.',
+      'Nove widgets do Android, ícones alternativos e lembretes opcionais.',
+    ],
+  ),
+];

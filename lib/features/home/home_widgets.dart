@@ -12,6 +12,7 @@ import '../../core/domain/home_dashboard.dart';
 import '../../core/domain/home_overview.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/theme/orva_tokens.dart';
+import '../../core/widgets/orva_skeleton.dart';
 import '../../core/widgets/orva_widgets.dart';
 
 /// Presentation layer for the Home command center. Every number rendered here
@@ -230,9 +231,8 @@ class ChamaStatusChip extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 2),
                   Text(subtitle, style: Theme.of(context).textTheme.bodySmall),
@@ -243,9 +243,8 @@ class ChamaStatusChip extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
-                color: Theme.of(
-                  context,
-                ).colorScheme.primary.withValues(alpha: 0.10),
+                color: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -257,7 +256,10 @@ class ChamaStatusChip extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 2),
-            const Icon(Icons.chevron_right_rounded, color: OrvaColors.tertiaryText),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: OrvaColors.tertiaryText,
+            ),
           ],
         ),
       ),
@@ -1787,8 +1789,7 @@ class DayAllocationCard extends StatelessWidget {
     final entries = categories.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     final entryColors = [
-      for (final entry in entries)
-        OrvaCategoryPalette.of(context, entry.key),
+      for (final entry in entries) OrvaCategoryPalette.of(context, entry.key),
     ];
     final occupied = plannedMinutes.clamp(0, 1440);
     final free = 1440 - occupied;
@@ -2843,46 +2844,7 @@ class HomeSkeleton extends StatelessWidget {
   const HomeSkeleton({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final block = _hairline(context).withValues(alpha: 0.6);
-    Widget bar(double height, {double? width, double radius = 12}) {
-      return Container(
-        height: height,
-        width: width,
-        decoration: BoxDecoration(
-          color: block,
-          borderRadius: BorderRadius.circular(radius),
-        ),
-      );
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            bar(34, width: 34, radius: 11),
-            const SizedBox(width: 10),
-            bar(18, width: 54),
-            const Spacer(),
-            bar(24, width: 24, radius: 8),
-            const SizedBox(width: 12),
-            bar(24, width: 24, radius: 8),
-          ],
-        ),
-        const SizedBox(height: 30),
-        bar(11, width: 120, radius: 6),
-        const SizedBox(height: 14),
-        bar(34, width: 240, radius: 8),
-        const SizedBox(height: 24),
-        bar(248, radius: 20),
-        const SizedBox(height: 16),
-        bar(64, radius: 14),
-        const SizedBox(height: 16),
-        bar(240, radius: 16),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => const OrvaSkeletonBody();
 }
 
 /// A quiet placeholder used when a section has no records yet.

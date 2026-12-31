@@ -57,6 +57,7 @@ The product follows a few non-negotiable principles:
 | **Android widgets** | Nine launcher widgets (Today, Tasks, Progress, Beto vs. Alfredo, Goals, Habits, Studies, Agenda, Routine) rendered from a sanitized, versioned snapshot. |
 | **Missions & progression** | Manual and record-integrated missions, local XP ledger, levels, Chama streaks, cosmetic unlockables and optional local reminders. |
 | **Backup & lock** | Versioned JSON export/import inside a transaction, local PIN/biometric lock and sanitized diagnostics. |
+| **About Orva** | `Mais → Sobre o Orva`: current version, expandable release notes, automatic web-update explanation, GitHub repository link, web/PWA link and credits (developed by Guilherme Andraz), with entrance and expand animations that respect reduce-motion settings. |
 
 > Android launcher widgets, alternative launcher icons and local reminders are
 > Android-only. Web, iPhone, macOS, Linux and Windows run the same local-first
@@ -185,8 +186,11 @@ flutter test integration_test/app_flow_test.dart
 
 All commands are run from the repository root. Current releases are published on the
 [GitHub Releases page](https://github.com/guiguix7/Orva/releases). The web/PWA build is
-also published at <https://guiguix7.github.io/Orva/> for use in a browser, including
-on iPhone via Safari (Compartilhar → Adicionar à Tela de Início).
+published automatically at <https://guiguix7.github.io/Orva/> on every push to `main` by
+[`.github/workflows/deploy-web.yml`](.github/workflows/deploy-web.yml), which builds with
+`--base-href /Orva/` and deploys through GitHub Pages Actions. Use it in a browser,
+including on iPhone via Safari (Compartilhar → Adicionar à Tela de Início). If an older
+version appears after an update, reload the page once to refresh the PWA service worker.
 
 ### Google Calendar (optional, free)
 
@@ -328,13 +332,14 @@ flutter build apk --debug
 
 CI runs dependency resolution, a non-mutating Dart format check on changed
 Dart files, static analysis, the test suite and an Android debug build
-(`.github/workflows/flutter-validation.yml`). Existing formatting debt is
-addressed incrementally instead of rewriting unrelated source files in CI.
-Analyze must have **no errors or warnings**; informational diagnostics are
-non-blocking. A web release build (`flutter build web --release`) is
-additionally validated by hand on Windows; native iOS/macOS/Linux/Windows
-builds require their host toolchains. The workflow badge above shows the latest
-status for `main`.
+(`.github/workflows/flutter-validation.yml`). The separate
+`.github/workflows/deploy-web.yml` workflow builds the web/PWA release and
+deploys it to GitHub Pages on every push to `main`; GitHub Pages must use the
+`GitHub Actions` source. Existing formatting debt is addressed incrementally
+instead of rewriting unrelated source files in CI. Analyze must have **no
+errors or warnings**; informational diagnostics are non-blocking. Native
+iOS/macOS/Linux/Windows builds require their host toolchains. The workflow
+badge above shows the latest validation status for `main`.
 
 Schema changes require forward, non-destructive migrations plus tests for old
 schemas, rows, constraints and backup compatibility. Widget changes require a

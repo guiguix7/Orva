@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/app_info.dart';
 import '../../core/database/gamification_repository.dart';
 import '../../core/database/orva_repository.dart';
 import '../../core/domain/gamification.dart';
@@ -117,7 +118,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         final result = await SharePlus.instance.share(
           ShareParams(
             title: 'Backup do Orva',
-            text: 'Backup local do Orva. Guarde este arquivo em um local seguro.',
+            text:
+                'Backup local do Orva. Guarde este arquivo em um local seguro.',
             files: [
               XFile.fromData(
                 bytes,
@@ -129,7 +131,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         );
         if (mounted && result.status == ShareResultStatus.success) {
-          showOrvaMessage(context, 'O backup foi enviado ao destino escolhido.');
+          showOrvaMessage(
+            context,
+            'O backup foi enviado ao destino escolhido.',
+          );
         } else if (mounted && result.status == ShareResultStatus.dismissed)
           showOrvaMessage(
             context,
@@ -258,7 +263,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     for (final palette in OrvaAccentPalette.values)
                       Builder(
                         builder: (context) {
-                          final item = Gamification.paletteItemForId(palette.id);
+                          final item = Gamification.paletteItemForId(
+                            palette.id,
+                          );
                           final locked =
                               item != null && !_unlockedKeys.contains(item.key);
                           return Tooltip(
@@ -298,10 +305,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ],
                 ),
                 const SizedBox(height: 18),
-                Text(
-                  'Tema',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+                Text('Tema', style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 10),
                 OrvaSurface(
                   padding: const EdgeInsets.symmetric(
@@ -540,7 +544,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 ),
                 const SizedBox(height: 26),
                 Text(
-                  'Orva · versão 4.0.1+13',
+                  'Orva · versão $orvaVersion',
                   style: Theme.of(context).textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),

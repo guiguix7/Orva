@@ -14,6 +14,7 @@ import 'core/platform/reminder_service.dart';
 import 'core/platform/widget_bridge.dart';
 import 'core/platform/widget_sync.dart';
 import 'core/theme/orva_theme.dart';
+import 'core/widgets/orva_skeleton.dart';
 import 'features/calendar/calendar_page.dart';
 import 'features/checklists/checklists_page.dart';
 import 'features/comparison/comparison_page.dart';
@@ -227,36 +228,7 @@ class _OrvaAppState extends ConsumerState<OrvaApp> with WidgetsBindingObserver {
 class _LoadingScreen extends StatelessWidget {
   const _LoadingScreen();
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              color: OrvaColors.primary,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Icon(
-              Icons.spa_outlined,
-              color: Colors.white,
-              size: 28,
-            ),
-          ),
-          const SizedBox(height: 18),
-          Text('orva', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 14),
-          const SizedBox(
-            width: 26,
-            height: 26,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) => const OrvaStartupSkeleton();
 }
 
 class _StartupError extends StatelessWidget {
@@ -308,8 +280,9 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget build(BuildContext context) {
     final pages = [
       HomePage(onNavigate: _goTo, refreshSignal: _navigationRevision),
+      CalendarPage(refreshSignal: _navigationRevision),
       ChecklistsPage(refreshSignal: _navigationRevision),
-      const GoalsPage(),
+      GoalsPage(refreshSignal: _navigationRevision),
       const MorePage(),
     ];
     return PopScope<Object?>(
@@ -329,6 +302,11 @@ class _MainShellState extends ConsumerState<MainShell> {
               icon: Icon(Icons.wb_sunny_outlined),
               selectedIcon: Icon(Icons.wb_sunny),
               label: 'Hoje',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.calendar_month_outlined),
+              selectedIcon: Icon(Icons.calendar_month),
+              label: 'Agenda',
             ),
             NavigationDestination(
               icon: Icon(Icons.checklist_outlined),

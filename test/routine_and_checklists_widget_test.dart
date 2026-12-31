@@ -7,7 +7,9 @@ import 'package:intl/intl.dart';
 import 'package:orva/core/database/app_database.dart';
 import 'package:orva/core/database/orva_repository.dart';
 import 'package:orva/core/theme/orva_theme.dart';
+import 'package:orva/core/widgets/orva_skeleton.dart';
 import 'package:orva/features/checklists/checklists_page.dart';
+import 'package:orva/features/goals/goals_page.dart';
 import 'package:orva/features/routine/weekly_routine_page.dart';
 
 void main() {
@@ -88,6 +90,29 @@ void main() {
     },
   );
 
+  testWidgets('weekly routine editor saves one block on several weekdays', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const WeeklyRoutinePage()));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Adicionar').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, 'Trabalho');
+    await tester.tap(find.text('Seg a Sex'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Salvar bloco'));
+    await tester.tap(find.text('Salvar bloco'));
+    await tester.pumpAndSettle();
+
+    final blocks = await repository.getRoutineBlocks();
+    expect(blocks.length, 5);
+    expect(blocks.map((block) => block['weekday']).toSet(), {1, 2, 3, 4, 5});
+    expect(find.text('Trabalho'), findsWidgets);
+  });
+
   testWidgets('weekly routine can create the example from the empty state', (
     tester,
   ) async {
@@ -101,4 +126,31 @@ void main() {
     expect(find.text('Caminhada e alongamento'), findsWidgets);
     expect(find.text('Criar rotina de exemplo'), findsNothing);
   });
+
+  testWidgets('goals tab reloads when the refresh signal changes', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(const GoalsPage()));
+    await tester.pumpAndSettle();
+    expect(find.text('Meta nova'), findsNothing);
+
+    await repository.saveGoal(title: 'Meta nova');
+    await tester.pumpWidget(app(const GoalsPage(refreshSignal: 1)));
+    await tester.pumpAndSettle();
+    expect(find.text('Meta nova'), findsOneWidget);
+  });
+
+  testWidgets(
+    'startup skeleton renders as a body placeholder without overflow',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(app(const OrvaStartupSkeleton()));
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(SkeletonPulse), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

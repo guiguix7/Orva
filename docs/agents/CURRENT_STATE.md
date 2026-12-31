@@ -1,6 +1,6 @@
 # Orva — Verified Repository Snapshot
 
-Audit baseline: main after release v4.0.1+13 (2026-12-31), following v4.0.0+12 and the 2026-12-26 merge of feat/gamification. The Chama/XP/levels, missions, action feedback, cross-platform readiness and Android release startup fix are now present in main; do not treat feat/gamification as unmerged work. Re-check HEAD before implementation because this document remains a snapshot, not a live guarantee.
+Audit baseline: working tree based on release v4.0.1+13 (2026-12-31), versioned 4.1.0+14 (no GitHub release created yet), following v4.0.0+12 and the 2026-12-26 merge of feat/gamification. The Chama/XP/levels, missions, action feedback, cross-platform readiness, Android release startup fix, Agenda main tab, multi-day routine entry, skeleton loading states, About Orva area and automatic web/PWA deployment workflow are present; do not treat feat/gamification as unmerged work. Re-check HEAD before implementation because this document remains a snapshot, not a live guarantee.
 
 ## 1. Confirmed repository facts
 
@@ -8,11 +8,11 @@ Audit baseline: main after release v4.0.1+13 (2026-12-31), following v4.0.0+12 a
 - Riverpod for state/dependency access.
 - Drift over SQLite for local persistence.
 - Drift schema version observed: 8 (v6 added `comparison_profiles`, `comparison_traits`, `comparison_checkins`; v7 added `xp_ledger`, `gamification_days`, `gamification_shield_events`, `gamification_unlocks`; v8 added `missions`, `mission_occurrences`). JSON backup version is 8 (41 tables) with in-memory upgrades for v3–v7 backups.
-- Main shell tabs: Hoje, Checklists, Metas, Mais.
+- Main shell tabs: Hoje, Agenda, Checklists, Metas, Mais.
 - Database/repositories: lib/core/database/.
 - Pure domain calculations: lib/core/domain/.
 - Feature UI: lib/features/.
-- CI: .github/workflows/flutter-validation.yml.
+- CI: .github/workflows/flutter-validation.yml (analysis/tests/debug APK) and .github/workflows/deploy-web.yml (web/PWA build and GitHub Pages deploy on push to main).
 - CI executes dependency resolution, strict formatting checks for Dart files changed by a push/PR, static analysis, Flutter tests, and Android debug APK build. The full-tree formatter check on 2026-12-26 identified 57 existing Dart files needing formatting; that legacy debt is intentionally not mass-rewritten as part of repository-documentation work.
 - Actions workflow pins Flutter 3.50.0 and the Android project uses AGP 9.1.1. Latest observed GitHub Actions run for main: workflow run `52018467829`, commit `601903141a099ba8e18c58809f4d8a552d6191f7`, completed successfully on 2026-12-26. This verifies the hosted dependency-resolution, formatting, analysis, test and Android debug-build workflow; it does not replace physical-device, production OAuth or release-signing validation.
 - README describes local-first/offline behavior, local SQLite, explicit JSON backup export/import, no required account, and no telemetry in the audited configuration.
@@ -141,6 +141,21 @@ Audit baseline: main after release v4.0.1+13 (2026-12-31), following v4.0.0+12 a
 - Fix: added `android/app/proguard-rules.pro` with `-keep class io.flutter.plugins.GeneratedPluginRegistrant { *; }`.
 - Validation: `flutter build apk --release` PASS (66 MB); the new release APK installed and launched on the API 37 emulator (`MainActivity` resumed, process alive, no crash entries, Home UI rendered). Version bumped to `4.0.1+13`; schema v8 and backup v8 unchanged. No physical-device test was run.
 - Web/PWA: `flutter build web --release --base-href /Orva/` PASS and the build is published at <https://guiguix7.github.io/Orva/> via the `gh-pages` branch for browser/iPhone use; README documents the URL and Add to Home Screen flow.
+
+## 3.9 Local improvements: Agenda tab, multi-day routine, skeleton and bug fixes (2026-12-31, version 4.1.0+14, not published)
+
+- Agenda in the main shell: `MainShell` now has five tabs (Hoje, Agenda, Checklists, Metas, Mais). `CalendarPage` and `GoalsPage` accept `refreshSignal` and reload when the shell switches tabs, so edits from Home, widgets or other modules are not stale. Existing widget/shortcut routes still push their destinations.
+- Multi-day routine entry: the shared routine editor replaces the single weekday dropdown with weekday chips plus "Seg a Sex" and "Todos os dias" quick actions. `OrvaRepository.saveRoutineBlockOnDays` writes one weekday row per selected day in a transaction; schema v8 and backup v8 are unchanged. Calendar day and week views, Home and the routine widget keep reading the same `routine_blocks` source.
+- Skeleton loading: added `lib/core/widgets/orva_skeleton.dart` (`SkeletonPulse`, `SkeletonBox`, `OrvaSkeletonBody`, `OrvaStartupSkeleton`, `OrvaListSkeleton`). Replaced startup/Home loading and the page loaders for Calendar, Checklists, Goals and Weekly Routine with pulsing body/skeleton placeholders instead of spinners.
+- Bug fixes: malformed `weekdays_json` in checklist rows no longer throws while building checklist labels or the editor; Goals now reloads when returning to its tab instead of showing stale data; the new Agenda tab reloads calendar data on tab entry.
+- Validation: changed Dart files formatted; `flutter analyze --no-pub` reports 0 errors/warnings (73 informational diagnostics remain, mostly legacy style findings exposed while formatting touched files); `flutter test --no-pub` 163 tests passed; `flutter build apk --debug --no-pub` PASS. Emulator QA on `Medium_Phone_API_37.0`: five-tab bottom bar rendered, Agenda tab opened the calendar, creating "Trabalho" with "Seg a Sex" produced 1h blocks Monday–Friday with the weekend free in week view, and no Flutter crash appeared. `flutter build apk --release --no-pub` PASS (66 MB, `Orva-4.1.0.apk`); the release APK installed over the emulator build (`versionCode=14`, `versionName=4.1.0`), cold-launched, resumed `MainActivity` and rendered Home with the five-tab bar and the saved block without crash entries. No physical-device test was run.
+
+## 3.10 About Orva area and automatic web/PWA deploy (2026-12-31, version 4.1.0+14)
+
+- `lib/core/app_info.dart` centralizes the visible version, author, repository/web URLs and release notes. `lib/features/more/more_page.dart` adds the "Sobre o Orva" entry; `lib/features/about/about_page.dart` shows the hero/version, automatic web update explanation, expandable release notes (4.1.0, 4.0.1, 4.0.0), repository link with copy action, credits ("Desenvolvido por Guilherme Andraz") and the author's GitHub link. Entrance and expand/collapse animations honor the system reduce-motion preference. External links use `url_launcher` (added as a direct dependency; falls back to copying the URL if opening fails).
+- Settings footer now reads the version from `orvaVersion` instead of a duplicated string.
+- `.github/workflows/deploy-web.yml` runs on every push to `main` (and manually via `workflow_dispatch`): installs Flutter 3.50.0, runs `flutter pub get`, builds `flutter build web --release --base-href /Orva/` and deploys `build/web` with the official GitHub Pages Actions (`configure-pages`, `upload-pages-artifact`, `deploy-pages`). Repository Pages source must be `GitHub Actions`; the legacy `gh-pages` branch is no longer needed for new deploys. PWA users may need to reload once to receive a new service-worker version.
+- Validation: `dart format --output=none --set-exit-if-changed` PASS for changed Dart files; `flutter analyze --no-pub` 0 errors/warnings (73 informational diagnostics); `flutter test --no-pub` 167 tests passed (4 new About page tests: content/link, expandable notes, 320px overflow, Mais navigation); `flutter build web --release --base-href /Orva/` PASS; `flutter build apk --debug --no-pub` and `flutter build apk --release --no-pub` PASS. Emulator QA (API 37, release 4.1.0+14 over existing data): Mais showed "Sobre o Orva"; page rendered hero/version 4.1.0+14, automatic update card, notes, repository card and credits; tapping 4.0.1 expanded its notes; tapping the repository card launched Chrome with `https://github.com/guiguix7/Orva`; no Flutter crash entries. Automatic deploy workflow execution and GitHub Pages source update are verified in the CI record after the push.
 
 ## 4. Documentation discrepancy
 

@@ -1,0 +1,726 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/app_info.dart';
+import '../../core/theme/orva_theme.dart';
+import '../../core/theme/orva_tokens.dart';
+import '../../core/widgets/orva_widgets.dart';
+
+typedef OrvaLinkOpener = Future<bool> Function(Uri uri);
+
+/// "Sobre o Orva": versão atual, notas de atualização, créditos e links.
+/// As animações de entrada respeitam a preferência "Reduzir movimento".
+class AboutPage extends StatefulWidget {
+  const AboutPage({super.key, this.linkOpener});
+
+  /// Injeta a abertura de links em testes; em produção usa `url_launcher`.
+  final OrvaLinkOpener? linkOpener;
+
+  @override
+  State<AboutPage> createState() => _AboutPageState();
+}
+
+class _AboutPageState extends State<AboutPage>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _entrance;
+  bool _animationStarted = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _entrance = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 700),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_animationStarted) return;
+    _animationStarted = true;
+    _entrance.duration = OrvaMotion.resolve(
+      context,
+      const Duration(milliseconds: 700),
+    );
+    _entrance.forward();
+  }
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    super.dispose();
+  }
+
+  Future<bool> _launchExternal(Uri uri) =>
+      launchUrl(uri, mode: LaunchMode.externalApplication);
+
+  Future<void> _openLink(String url) async {
+    final uri = Uri.parse(url);
+    var opened = false;
+    try {
+      opened = await (widget.linkOpener ?? _launchExternal)(uri);
+    } catch (_) {
+      opened = false;
+    }
+    if (!mounted || opened) return;
+    try {
+      await Clipboard.setData(ClipboardData(text: url));
+    } catch (_) {
+      // Clipboard can be unavailable on some restricted platforms.
+    }
+    if (!mounted) return;
+    showOrvaMessage(
+      context,
+      'Não foi possível abrir o link. Link copiado para a área de transferência.',
+    );
+  }
+
+  Future<void> _copyLink(String label, String url) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: url));
+      if (mounted) showOrvaMessage(context, '$label copiado.');
+    } catch (_) {
+      if (mounted) {
+        showOrvaMessage(context, 'Não foi possível copiar o link.');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Sobre o Orva')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            children: [
+              _Reveal(
+                animation: _entrance,
+                index: 0,
+                child: _HeroCard(animation: _entrance),
+              ),
+              const SizedBox(height: 22),
+              _Reveal(
+                animation: _entrance,
+                index: 1,
+                child: _AutomaticUpdateCard(
+                  onOpenWeb: () => _openLink(orvaWebUrl),
+                ),
+              ),
+              const SizedBox(height: 22),
+              _Reveal(
+                animation: _entrance,
+                index: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Notas de atualização',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'O que mudou nas versões mais recentes do Orva.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    for (var i = 0; i < orvaReleaseNotes.length; i++) ...[
+                      _ReleaseNoteCard(
+                        note: orvaReleaseNotes[i],
+                        initiallyExpanded: i == 0,
+                      ),
+                      if (i != orvaReleaseNotes.length - 1)
+                        const SizedBox(height: 10),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+              _Reveal(
+                animation: _entrance,
+                index: 3,
+                child: _RepoCard(
+                  onOpen: () => _openLink(orvaRepoUrl),
+                  onCopy: () => _copyLink('Link do repositório', orvaRepoUrl),
+                ),
+              ),
+              const SizedBox(height: 22),
+              _Reveal(
+                animation: _entrance,
+                index: 4,
+                child: _CreditsCard(
+                  onOpenAuthor: () => _openLink(orvaAuthorUrl),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Reveal extends StatelessWidget {
+  const _Reveal({
+    required this.animation,
+    required this.index,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final int index;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final start = (index * 0.08).clamp(0.0, 0.45);
+        final end = (start + 0.55).clamp(0.0, 1.0);
+        final progress = Interval(
+          start,
+          end,
+          curve: Curves.easeOutCubic,
+        ).transform(animation.value);
+        return Opacity(
+          opacity: progress,
+          child: Transform.translate(
+            offset: Offset(0, 18 * (1 - progress)),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({required this.animation});
+
+  final Animation<double> animation;
+
+  @override
+  Widget build(BuildContext context) {
+    final logoScale = Tween<double>(
+      begin: 0.82,
+      end: 1,
+    ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOutBack));
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [OrvaColors.primary900, OrvaColors.primary],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: OrvaColors.primary.withValues(alpha: 0.22),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -34,
+            top: -42,
+            child: Container(
+              width: 150,
+              height: 150,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.07),
+              ),
+            ),
+          ),
+          Positioned(
+            right: 42,
+            bottom: -56,
+            child: Container(
+              width: 118,
+              height: 118,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.05),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    ScaleTransition(
+                      scale: logoScale,
+                      child: Container(
+                        width: 54,
+                        height: 54,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.16),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.spa_outlined,
+                          color: Colors.white,
+                          size: 28,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Orva',
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Organize o dia. Registre o que importa.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.78),
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _HeroChip(
+                      icon: Icons.sell_outlined,
+                      label: 'Versão $orvaVersion',
+                    ),
+                    const _HeroChip(
+                      icon: Icons.lock_outline_rounded,
+                      label: 'Local-first',
+                    ),
+                    const _HeroChip(
+                      icon: Icons.devices_outlined,
+                      label: 'Android · Web · iPhone',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Um espaço calmo para planejar, registrar e evoluir com dados que ficam no seu dispositivo.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.88),
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroChip extends StatelessWidget {
+  const _HeroChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white, size: 14),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AutomaticUpdateCard extends StatelessWidget {
+  const _AutomaticUpdateCard({required this.onOpenWeb});
+
+  final VoidCallback onOpenWeb;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = OrvaColors.information;
+    return OrvaSurface(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _IconBadge(icon: Icons.cloud_done_outlined, tint: accent),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Atualização automática',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'A versão web/PWA é publicada sozinha a cada envio para a branch main do GitHub.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'No iPhone, abra o link no Safari e toque em Compartilhar → Adicionar à Tela de Início.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 4),
+                SelectableText(
+                  orvaWebUrl,
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: accent, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: onOpenWeb,
+              icon: const Icon(Icons.open_in_new_rounded, size: 18),
+              label: const Text('Abrir versão web/PWA'),
+            ),
+          ),
+          Text(
+            'Se uma versão antiga aparecer no navegador, recarregue a página para buscar a versão nova.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReleaseNoteCard extends StatefulWidget {
+  const _ReleaseNoteCard({required this.note, required this.initiallyExpanded});
+
+  final OrvaReleaseNote note;
+  final bool initiallyExpanded;
+
+  @override
+  State<_ReleaseNoteCard> createState() => _ReleaseNoteCardState();
+}
+
+class _ReleaseNoteCardState extends State<_ReleaseNoteCard> {
+  late bool _expanded = widget.initiallyExpanded;
+
+  @override
+  void didUpdateWidget(covariant _ReleaseNoteCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.note.version != widget.note.version) {
+      _expanded = widget.initiallyExpanded;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = OrvaMotion.resolve(context, OrvaMotion.base);
+    final note = widget.note;
+    return OrvaSurface(
+      padding: const EdgeInsets.all(16),
+      onTap: () => setState(() => _expanded = !_expanded),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: OrvaColors.primary.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  note.version,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: OrvaColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  note.date,
+                  style: Theme.of(context).textTheme.bodySmall,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              AnimatedRotation(
+                turns: _expanded ? 0.5 : 0,
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                child: const Icon(
+                  Icons.expand_more_rounded,
+                  color: OrvaColors.tertiaryText,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(note.title, style: Theme.of(context).textTheme.titleMedium),
+          AnimatedSize(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: _expanded
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (final item in note.items)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 7),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  margin: const EdgeInsets.only(top: 7),
+                                  decoration: BoxDecoration(
+                                    color: OrvaColors.primary,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Text(
+                                    item,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RepoCard extends StatelessWidget {
+  const _RepoCard({required this.onOpen, required this.onCopy});
+
+  final VoidCallback onOpen;
+  final VoidCallback onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = OrvaColors.primary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Código e versões', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 6),
+        Text(
+          'O projeto é aberto para consulta no GitHub.',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 12),
+        OrvaSurface(
+          onTap: onOpen,
+          child: Row(
+            children: [
+              _IconBadge(icon: Icons.code_rounded, tint: tint),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Repositório no GitHub',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'github.com/guiguix7/Orva',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Copiar link do repositório',
+                onPressed: onCopy,
+                icon: const Icon(Icons.copy_rounded, size: 20),
+              ),
+              const Icon(
+                Icons.open_in_new_rounded,
+                size: 18,
+                color: OrvaColors.tertiaryText,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CreditsCard extends StatelessWidget {
+  const _CreditsCard({required this.onOpenAuthor});
+
+  final VoidCallback onOpenAuthor;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = OrvaColors.terracotta;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Créditos', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        OrvaSurface(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: tint.withValues(alpha: 0.14),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      'GA',
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(color: tint, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Desenvolvido por $orvaAuthorName',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Criador e mantenedor do Orva.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                'Feito com Flutter, cuidado e dados que ficam com você. Obrigado por usar o Orva.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: onOpenAuthor,
+                icon: const Icon(Icons.person_outline_rounded, size: 18),
+                label: const Text('GitHub do autor'),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Animações suaves respeitam a opção "Reduzir movimento" do sistema.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _IconBadge extends StatelessWidget {
+  const _IconBadge({required this.icon, required this.tint});
+
+  final IconData icon;
+  final Color tint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(
+        color: tint.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Icon(icon, color: tint, size: 23),
+    );
+  }
+}

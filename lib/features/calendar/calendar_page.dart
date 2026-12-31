@@ -12,6 +12,7 @@ import '../../core/integrations/google_calendar.dart';
 import '../../core/logging/orva_diagnostics.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/theme/orva_tokens.dart';
+import '../../core/widgets/orva_skeleton.dart';
 import '../../core/widgets/orva_widgets.dart';
 import '../executions/executions_page.dart';
 import '../nutrition/nutrition_page.dart';
@@ -34,6 +35,7 @@ class CalendarPage extends ConsumerStatefulWidget {
     this.initialEntryId,
     this.openNewBlockOnStart = false,
     this.openGoogleSheetOnStart = false,
+    this.refreshSignal = 0,
   });
 
   final DateTime? initialDate;
@@ -50,6 +52,10 @@ class CalendarPage extends ConsumerStatefulWidget {
   /// Entry to open as soon as the day view finishes loading, used by Home to
   /// navigate straight from a next-activity card to its details.
   final String? initialEntryId;
+
+  /// Changes when the main shell switches tabs, so an embedded calendar
+  /// reloads blocks written from Home, widgets or other modules.
+  final int refreshSignal;
 
   @override
   ConsumerState<CalendarPage> createState() => _CalendarPageState();
@@ -82,6 +88,14 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
     _pendingNewBlock = widget.openNewBlockOnStart;
     _pendingGoogleSheet = widget.openGoogleSheetOnStart;
     _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant CalendarPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refreshSignal != widget.refreshSignal) {
+      _load();
+    }
   }
 
   DateTime get _editorDate =>
@@ -607,7 +621,10 @@ class _CalendarPageState extends ConsumerState<CalendarPage> {
             ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const OrvaListSkeleton(
+                    itemCount: 4,
+                    padding: EdgeInsets.fromLTRB(16, 12, 16, 100),
+                  )
                 : switch (_mode) {
                     CalendarViewMode.day => _buildDay(context, summary),
                     CalendarViewMode.week => WeekBoard(
@@ -1312,10 +1329,8 @@ class _GoogleErrorBanner extends StatelessWidget {
                     message,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: OrvaColors.error,
-                      fontSize: 12,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: OrvaColors.error, fontSize: 12),
                   ),
                 ),
                 IconButton(

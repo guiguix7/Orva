@@ -101,6 +101,49 @@ void main() {
   });
 
   test(
+    'one weekly activity can be saved on several weekdays atomically',
+    () async {
+      await repository.saveRoutineBlockOnDays(
+        title: 'Trabalho',
+        category: 'Trabalho',
+        startMinute: 8 * 60,
+        endMinute: 12 * 60,
+        weekdays: const [1, 2, 3, 4, 5],
+      );
+
+      final blocks = await repository.getRoutineBlocks();
+      expect(blocks.length, 5);
+      expect(blocks.map((block) => block['weekday']).toSet(), {1, 2, 3, 4, 5});
+      expect(
+        await repository.loadCalendarEntries(DateTime(2026, 11, 18)),
+        hasLength(1),
+      );
+      expect(
+        await repository.loadCalendarEntries(DateTime(2026, 11, 19)),
+        hasLength(1),
+      );
+      expect(
+        await repository.loadCalendarEntries(DateTime(2026, 11, 21)),
+        isEmpty,
+      );
+    },
+  );
+
+  test('multi-day block rejects an empty weekday list', () async {
+    await expectLater(
+      repository.saveRoutineBlockOnDays(
+        title: 'Trabalho',
+        category: 'Trabalho',
+        startMinute: 8 * 60,
+        endMinute: 12 * 60,
+        weekdays: const [],
+      ),
+      throwsArgumentError,
+    );
+    expect(await repository.getRoutineBlocks(), isEmpty);
+  });
+
+  test(
     'a week loads seven distinct days and month counts stay discrete',
     () async {
       await repository.saveRoutineBlock(

@@ -448,7 +448,10 @@ class _HomePageState extends ConsumerState<HomePage> {
                           onPressed: quickActions.first == action
                               ? null
                               : () => move(action, -1),
-                          icon: const Icon(Icons.arrow_upward_rounded, size: 18),
+                          icon: const Icon(
+                            Icons.arrow_upward_rounded,
+                            size: 18,
+                          ),
                         ),
                         IconButton(
                           tooltip: 'Mover para baixo',
@@ -728,7 +731,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                         HomeTopBar(
                           onOpenCalendar: _openCalendar,
                           onCustomize: _openCustomization,
-                          onOpenSettings: () => widget.onNavigate(3),
+                          onOpenSettings: () => widget.onNavigate(4),
                         ),
                         const SizedBox(height: OrvaSpace.lg),
                         HomeGreeting(
@@ -811,10 +814,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         heroStyle: _gamification?.heroStyleId ?? Gamification.freeHeroStyle,
       ),
       const SizedBox(height: 12),
-      HomeQuickActionBar(
-        actions: _quickActions,
-        onAction: _handleQuickAction,
-      ),
+      HomeQuickActionBar(actions: _quickActions, onAction: _handleQuickAction),
       const SizedBox(height: OrvaSpace.lg),
       DayAllocationCard(
         categories: _plannedCategories(overview),
@@ -860,7 +860,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           items: _items,
           obligations: overview.pendingObligations,
           onToggleItem: _toggleChecklistItem,
-          onOpenChecklists: () => widget.onNavigate(1),
+          onOpenChecklists: () => widget.onNavigate(2),
           onOpenObligations: () =>
               _openPage(ObligationsPage(initialDate: _now)),
         ),
@@ -899,7 +899,7 @@ class _HomePageState extends ConsumerState<HomePage> {
       addSection(
         GoalsCard(
           goals: _goals,
-          onOpen: () => widget.onNavigate(2),
+          onOpen: () => widget.onNavigate(3),
           onCreate: () async {
             await showGoalEditor(context, ref);
             await _load();
