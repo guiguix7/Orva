@@ -1,6 +1,6 @@
 # Orva — Verified Repository Snapshot
 
-Audit baseline: main after merging feat/gamification release v4.0.0+12 with origin/main professionalization updates, dated 2026-12-26. The Chama/XP/levels, missions, action feedback and related progression work, plus cross-platform readiness, are now present in main; do not treat feat/gamification as unmerged work. Re-check HEAD before implementation because this document remains a snapshot, not a live guarantee.
+Audit baseline: main after release v4.0.1+13 (2026-12-31), following v4.0.0+12 and the 2026-12-26 merge of feat/gamification. The Chama/XP/levels, missions, action feedback, cross-platform readiness and Android release startup fix are now present in main; do not treat feat/gamification as unmerged work. Re-check HEAD before implementation because this document remains a snapshot, not a live guarantee.
 
 ## 1. Confirmed repository facts
 
@@ -133,6 +133,14 @@ Audit baseline: main after merging feat/gamification release v4.0.0+12 with orig
 - Plugin coverage: Android/iOS/macOS/Windows/Linux/web all resolve platform implementations for file_picker, share_plus, path_provider, Drift SQLite and (where supported) local_auth; `local_auth` has no web/Linux plugin (UI catches the error and biometrics stay unavailable, PIN works), and `google_sign_in` has no Linux/Windows plugin (optional integration shows an error and local features keep working). Android-only widgets/icons/reminders already no-op or explain availability on other platforms.
 - Not verified in this pass: native iOS, macOS, Linux and Windows builds/runs, because this machine is Windows with no Xcode/Linux toolchain and no Visual Studio C++ workload. No physical-device or store-signing evidence exists for iPhone/Mac/Linux/Windows. Build them on their host OS with the commands documented in README.
 - Web QA note: the browser profile used for the smoke test kept the local task `Teste Web QA` only in that local preview profile; it is not app data or repository content.
+
+## 3.8 Android release startup fix (2026-12-31, v4.0.1+13)
+
+- Problem: the published v4.0.0 release APK crashed before the UI on the Android emulator (`Medium_Phone_API_37.0`, API 37) with `JNI is not initialized. Are you trying to invoke a Java API from Dart code too early, before 'main()' (such as during Dart plugin class registration)?` and a SIGSEGV in `libdartjni.so`.
+- Root cause: R8 removed `io.flutter.plugins.GeneratedPluginRegistrant` in the release build because Flutter loads it by reflection. Java plugins, including `jni_flutter`, never registered, so Dart JNI calls crashed before `main()`. The class was absent from `build/app/outputs/mapping/release/mapping.txt` and present after the fix.
+- Fix: added `android/app/proguard-rules.pro` with `-keep class io.flutter.plugins.GeneratedPluginRegistrant { *; }`.
+- Validation: `flutter build apk --release` PASS (66 MB); the new release APK installed and launched on the API 37 emulator (`MainActivity` resumed, process alive, no crash entries, Home UI rendered). Version bumped to `4.0.1+13`; schema v8 and backup v8 unchanged. No physical-device test was run.
+- Web/PWA: `flutter build web --release --base-href /Orva/` PASS and the build is published at <https://guiguix7.github.io/Orva/> via the `gh-pages` branch for browser/iPhone use; README documents the URL and Add to Home Screen flow.
 
 ## 4. Documentation discrepancy
 
