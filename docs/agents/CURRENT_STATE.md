@@ -220,6 +220,7 @@ Audit baseline: working tree based on release v4.0.1+13 (2026-12-31), versioned 
 - Version `4.3.0+16` (`pubspec.yaml`, `lib/core/app_info.dart` release notes). Includes Habits 2.0, intelligent goals with milestones/automatic progress, private Behaviors module, reusable mission templates, weekly review, shopping list and Android in-app update flow from the preceding slices.
 - Privacy validation added `test/behavior_privacy_test.dart`: behavior records do not change widget snapshots, reminder payloads carry only time policy, diagnostics omit user details, and widget/reminder surfaces do not reference behavior data.
 - Validation before release: `dart format` clean; `flutter analyze --no-pub` 0 errors/warnings (117 informational diagnostics); `flutter test --no-pub` 225 tests passed; `flutter build apk --release --no-pub` PASS (67.7 MB, `Orva-4.3.0.apk`, sha256 `f095aa851194a7903818b309b8301c83495d7fe7e5402b6dca2d37113904e688`). Release APK still uses the debug signing key (existing limitation); no emulator/device QA was run for this release slice.
+- Release: main and tag `v4.3.0` pushed (main commit `34b2a62`); GitHub release <https://github.com/guiguix7/Orva/releases/tag/v4.3.0> published with asset `Orva-4.3.0.apk` (70,981,056 bytes, sha256 `f095aa851194a7903818b309b8301c83495d7fe7e5402b6dca2d37113904e688`).
 
 ## 4. Documentation discrepancy
 
