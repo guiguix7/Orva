@@ -42,36 +42,42 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
     final quantity = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Novo item'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: title,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Item *'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: quantity,
-              decoration: const InputDecoration(
-                labelText: 'Quantidade',
-                hintText: 'Ex.: 2 kg, 1 caixa',
+      builder: (dialog) => DialogDisposer(
+        onDispose: () {
+          title.dispose();
+          quantity.dispose();
+        },
+        child: AlertDialog(
+          title: const Text('Novo item'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: title,
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Item *'),
               ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: quantity,
+                decoration: const InputDecoration(
+                  labelText: 'Quantidade',
+                  hintText: 'Ex.: 2 kg, 1 caixa',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Adicionar'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialog, true),
-            child: const Text('Adicionar'),
-          ),
-        ],
       ),
     );
     try {
@@ -83,9 +89,6 @@ class _ShoppingPageState extends ConsumerState<ShoppingPage> {
       }
     } catch (error) {
       if (mounted) showOrvaError(context, error);
-    } finally {
-      title.dispose();
-      quantity.dispose();
     }
   }
 

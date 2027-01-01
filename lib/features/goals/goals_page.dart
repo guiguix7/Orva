@@ -521,385 +521,410 @@ Future<bool?> showGoalEditor(
   final formKey = GlobalKey<FormState>();
   final result = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) => StatefulBuilder(
-      builder: (context, setState) => AlertDialog(
-        title: Text(goal == null ? 'Nova meta' : 'Editar meta'),
-        content: SizedBox(
-          width: 460,
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextFormField(
-                    controller: title,
-                    autofocus: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Título *',
-                      hintText: 'Qual objetivo você quer alcançar?',
-                    ),
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Informe um título.'
-                        : null,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: description,
-                    decoration: const InputDecoration(
-                      labelText: 'Descrição (opcional)',
-                    ),
-                    minLines: 2,
-                    maxLines: 4,
-                  ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: category,
-                    decoration: const InputDecoration(
-                      labelText: 'Categoria personalizada (opcional)',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: period,
-                    decoration: const InputDecoration(labelText: 'Período'),
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'open',
-                        child: Text('Sem período definido'),
-                      ),
-                      DropdownMenuItem(value: 'daily', child: Text('Diário')),
-                      DropdownMenuItem(value: 'weekly', child: Text('Semanal')),
-                      DropdownMenuItem(value: 'monthly', child: Text('Mensal')),
-                      DropdownMenuItem(
-                        value: 'quarterly',
-                        child: Text('Trimestral'),
-                      ),
-                      DropdownMenuItem(value: 'yearly', child: Text('Anual')),
-                    ],
-                    onChanged: (value) => setState(() {
-                      period = value ?? 'open';
-                      if (!deadlineEdited && startDate != null)
-                        deadline = suggestedGoalDeadline(period, startDate!);
-                    }),
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _DateSelect(
-                          label: 'Início',
-                          value: startDate,
-                          onChanged: (date) => setState(() {
-                            startDate = date;
-                            if (!deadlineEdited)
-                              deadline = date == null
-                                  ? null
-                                  : suggestedGoalDeadline(period, date);
-                          }),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _DateSelect(
-                          label: 'Prazo sugerido (editável)',
-                          value: deadline,
-                          onChanged: (date) => setState(() {
-                            deadline = date;
-                            deadlineEdited = true;
-                          }),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'Início preenchido na criação; o prazo acompanha o período, mas pode ser alterado.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String?>(
-                    initialValue: parentId,
-                    decoration: const InputDecoration(
-                      labelText: 'Meta superior (opcional)',
-                    ),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('Sem vínculo'),
-                      ),
-                      ...goals
-                          .where((item) => item['id'] != goal?['id'])
-                          .map(
-                            (item) => DropdownMenuItem<String?>(
-                              value: item['id'] as String,
-                              child: Text(
-                                '${item['title']}',
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                    ],
-                    onChanged: (value) => setState(() => parentId = value),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: priority,
-                    decoration: const InputDecoration(labelText: 'Prioridade'),
-                    items: const [
-                      DropdownMenuItem(value: 'low', child: Text('Baixa')),
-                      DropdownMenuItem(value: 'normal', child: Text('Normal')),
-                      DropdownMenuItem(value: 'high', child: Text('Alta')),
-                    ],
-                    onChanged: (value) =>
-                        setState(() => priority = value ?? 'normal'),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String?>(
-                    initialValue: linkSource,
-                    decoration: const InputDecoration(
-                      labelText: 'Progresso automático por registro',
-                    ),
-                    items: [
-                      const DropdownMenuItem<String?>(
-                        value: null,
-                        child: Text('Manual'),
-                      ),
-                      ...goalLinkSources.entries.map(
-                        (entry) => DropdownMenuItem<String?>(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        ),
-                      ),
-                    ],
-                    onChanged: (value) => setState(() {
-                      linkSource = value;
-                      linkSourceId = null;
-                    }),
-                  ),
-                  if (linkSource == 'habit') ...[
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String?>(
-                      initialValue: linkSourceId,
-                      decoration: const InputDecoration(
-                        labelText: 'Hábito vinculado',
-                      ),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('Todos os hábitos'),
-                        ),
-                        ...habits.map(
-                          (item) => DropdownMenuItem<String?>(
-                            value: item['id'] as String,
-                            child: Text('${item['name']}'),
-                          ),
-                        ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => linkSourceId = value),
-                    ),
-                  ],
-                  if (linkSource == 'study') ...[
-                    const SizedBox(height: 10),
-                    DropdownButtonFormField<String?>(
-                      initialValue: linkSourceId,
-                      decoration: const InputDecoration(
-                        labelText: 'Matéria vinculada',
-                      ),
-                      items: [
-                        const DropdownMenuItem<String?>(
-                          value: null,
-                          child: Text('Todos os estudos'),
-                        ),
-                        ...subjects.map(
-                          (item) => DropdownMenuItem<String?>(
-                            value: item['id'] as String,
-                            child: Text('${item['name']}'),
-                          ),
-                        ),
-                      ],
-                      onChanged: (value) =>
-                          setState(() => linkSourceId = value),
-                    ),
-                  ],
-                  if (linkSource != null) ...[
-                    const SizedBox(height: 10),
+    builder: (dialogContext) => DialogDisposer(
+      onDispose: () {
+        title.dispose();
+        description.dispose();
+        category.dispose();
+        metric.dispose();
+        target.dispose();
+        unit.dispose();
+        progress.dispose();
+        linkTarget.dispose();
+      },
+      child: StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: Text(goal == null ? 'Nova meta' : 'Editar meta'),
+          content: SizedBox(
+            width: 460,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     TextFormField(
-                      controller: linkTarget,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
+                      controller: title,
+                      autofocus: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Título *',
+                        hintText: 'Qual objetivo você quer alcançar?',
                       ),
-                      decoration: InputDecoration(
-                        labelText: 'Valor-alvo para 100%',
-                        helperText: linkSource == 'study'
-                            ? 'Minutos registrados'
-                            : linkSource == 'habit'
-                            ? 'Soma das quantidades registradas'
-                            : linkSource == 'checklist'
-                            ? 'Itens de checklist concluídos'
-                            : 'Missões concluídas',
-                      ),
-                      validator: (value) {
-                        if (linkSource == null) return null;
-                        final parsed = double.tryParse(
-                          (value ?? '').replaceAll(',', '.'),
-                        );
-                        return parsed == null || !parsed.isFinite || parsed <= 0
-                            ? 'Informe um alvo maior que zero.'
-                            : null;
-                      },
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Informe um título.'
+                          : null,
                     ),
-                  ],
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: metric,
-                          decoration: const InputDecoration(
-                            labelText: 'Indicador (opcional)',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextFormField(
-                          controller: target,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: const InputDecoration(
-                            labelText: 'Valor-alvo',
-                          ),
-                          validator: (value) {
-                            if (value == null || value.trim().isEmpty)
-                              return null;
-                            final parsed = double.tryParse(
-                              value.replaceAll(',', '.'),
-                            );
-                            return parsed == null || !parsed.isFinite
-                                ? 'Informe um número finito.'
-                                : null;
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      SizedBox(
-                        width: 84,
-                        child: TextFormField(
-                          controller: unit,
-                          decoration: const InputDecoration(
-                            labelText: 'Unidade',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (linkSource == null) ...[
                     const SizedBox(height: 12),
                     TextFormField(
-                      controller: progress,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
+                      controller: description,
                       decoration: const InputDecoration(
-                        labelText: 'Progresso manual (%)',
+                        labelText: 'Descrição (opcional)',
                       ),
-                      validator: (value) {
-                        final number = double.tryParse(
-                          (value ?? '').replaceAll(',', '.'),
-                        );
-                        return number == null ||
-                                !number.isFinite ||
-                                number < 0 ||
-                                number > 100
-                            ? 'Use um valor de 0 a 100.'
-                            : null;
-                      },
+                      minLines: 2,
+                      maxLines: 4,
                     ),
-                  ] else
-                    const SizedBox(height: 8),
-                  if (linkSource != null)
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: category,
+                      decoration: const InputDecoration(
+                        labelText: 'Categoria (opcional)',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: period,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Período'),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'open',
+                          child: Text('Sem período definido'),
+                        ),
+                        DropdownMenuItem(value: 'daily', child: Text('Diário')),
+                        DropdownMenuItem(
+                          value: 'weekly',
+                          child: Text('Semanal'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'monthly',
+                          child: Text('Mensal'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'quarterly',
+                          child: Text('Trimestral'),
+                        ),
+                        DropdownMenuItem(value: 'yearly', child: Text('Anual')),
+                      ],
+                      onChanged: (value) => setState(() {
+                        period = value ?? 'open';
+                        if (!deadlineEdited && startDate != null)
+                          deadline = suggestedGoalDeadline(period, startDate!);
+                      }),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _DateSelect(
+                            label: 'Início',
+                            value: startDate,
+                            onChanged: (date) => setState(() {
+                              startDate = date;
+                              if (!deadlineEdited)
+                                deadline = date == null
+                                    ? null
+                                    : suggestedGoalDeadline(period, date);
+                            }),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _DateSelect(
+                            label: 'Prazo (editável)',
+                            value: deadline,
+                            onChanged: (date) => setState(() {
+                              deadline = date;
+                              deadlineEdited = true;
+                            }),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        'O progresso vem dos registros reais e não pode ser '
-                        'editado à mão enquanto o vínculo existir.',
+                        'Início preenchido na criação; o prazo acompanha o período, mas pode ser alterado.',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
-                  const SizedBox(height: 5),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'O progresso não é estimado pelo texto da meta.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String?>(
+                      initialValue: parentId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Meta superior (opcional)',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Sem vínculo'),
+                        ),
+                        ...goals
+                            .where((item) => item['id'] != goal?['id'])
+                            .map(
+                              (item) => DropdownMenuItem<String?>(
+                                value: item['id'] as String,
+                                child: Text(
+                                  '${item['title']}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ),
+                      ],
+                      onChanged: (value) => setState(() => parentId = value),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: priority,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Prioridade',
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'low', child: Text('Baixa')),
+                        DropdownMenuItem(
+                          value: 'normal',
+                          child: Text('Normal'),
+                        ),
+                        DropdownMenuItem(value: 'high', child: Text('Alta')),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => priority = value ?? 'normal'),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String?>(
+                      initialValue: linkSource,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Progresso automático por registro',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Manual'),
+                        ),
+                        ...goalLinkSources.entries.map(
+                          (entry) => DropdownMenuItem<String?>(
+                            value: entry.key,
+                            child: Text(entry.value),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) => setState(() {
+                        linkSource = value;
+                        linkSourceId = null;
+                      }),
+                    ),
+                    if (linkSource == 'habit') ...[
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String?>(
+                        initialValue: linkSourceId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Hábito vinculado',
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Todos os hábitos'),
+                          ),
+                          ...habits.map(
+                            (item) => DropdownMenuItem<String?>(
+                              value: item['id'] as String,
+                              child: Text('${item['name']}'),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => linkSourceId = value),
+                      ),
+                    ],
+                    if (linkSource == 'study') ...[
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String?>(
+                        initialValue: linkSourceId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Matéria vinculada',
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Todos os estudos'),
+                          ),
+                          ...subjects.map(
+                            (item) => DropdownMenuItem<String?>(
+                              value: item['id'] as String,
+                              child: Text('${item['name']}'),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) =>
+                            setState(() => linkSourceId = value),
+                      ),
+                    ],
+                    if (linkSource != null) ...[
+                      const SizedBox(height: 10),
+                      TextFormField(
+                        controller: linkTarget,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: 'Valor-alvo para 100%',
+                          helperText: linkSource == 'study'
+                              ? 'Minutos registrados'
+                              : linkSource == 'habit'
+                              ? 'Soma das quantidades registradas'
+                              : linkSource == 'checklist'
+                              ? 'Itens de checklist concluídos'
+                              : 'Missões concluídas',
+                        ),
+                        validator: (value) {
+                          if (linkSource == null) return null;
+                          final parsed = double.tryParse(
+                            (value ?? '').replaceAll(',', '.'),
+                          );
+                          return parsed == null ||
+                                  !parsed.isFinite ||
+                                  parsed <= 0
+                              ? 'Informe um alvo maior que zero.'
+                              : null;
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextFormField(
+                            controller: metric,
+                            decoration: const InputDecoration(
+                              labelText: 'Indicador (opcional)',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextFormField(
+                            controller: target,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            decoration: const InputDecoration(
+                              labelText: 'Valor-alvo',
+                            ),
+                            validator: (value) {
+                              if (value == null || value.trim().isEmpty)
+                                return null;
+                              final parsed = double.tryParse(
+                                value.replaceAll(',', '.'),
+                              );
+                              return parsed == null || !parsed.isFinite
+                                  ? 'Informe um número finito.'
+                                  : null;
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          width: 84,
+                          child: TextFormField(
+                            controller: unit,
+                            decoration: const InputDecoration(
+                              labelText: 'Unidade',
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (linkSource == null) ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: progress,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Progresso manual (%)',
+                        ),
+                        validator: (value) {
+                          final number = double.tryParse(
+                            (value ?? '').replaceAll(',', '.'),
+                          );
+                          return number == null ||
+                                  !number.isFinite ||
+                                  number < 0 ||
+                                  number > 100
+                              ? 'Use um valor de 0 a 100.'
+                              : null;
+                        },
+                      ),
+                    ] else
+                      const SizedBox(height: 8),
+                    if (linkSource != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'O progresso vem dos registros reais e não pode ser '
+                          'editado à mão enquanto o vínculo existir.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    const SizedBox(height: 5),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'O progresso não é estimado pelo texto da meta.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                if (!formKey.currentState!.validate()) return;
+                try {
+                  await repo.saveGoal(
+                    id: goal?['id'] as String?,
+                    title: title.text,
+                    description: description.text,
+                    period: period,
+                    category: category.text,
+                    startDate: startDate == null
+                        ? null
+                        : repo.dateKey(startDate!),
+                    deadline: deadline == null ? null : repo.dateKey(deadline!),
+                    metricName: metric.text,
+                    targetValue: target.text.trim().isEmpty
+                        ? null
+                        : double.parse(target.text.replaceAll(',', '.')),
+                    unit: unit.text,
+                    progress: double.parse(progress.text.replaceAll(',', '.')),
+                    parentId: parentId,
+                    status: goal?['status'] as String? ?? 'active',
+                    priority: priority,
+                    linkSource: linkSource,
+                    linkSourceId: linkSourceId,
+                    linkTarget: linkSource == null
+                        ? null
+                        : double.parse(
+                            linkTarget.text.trim().replaceAll(',', '.'),
+                          ),
+                  );
+                  if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                } catch (error) {
+                  if (dialogContext.mounted)
+                    showOrvaError(dialogContext, error);
+                }
+              },
+              child: const Text('Salvar meta'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              try {
-                await repo.saveGoal(
-                  id: goal?['id'] as String?,
-                  title: title.text,
-                  description: description.text,
-                  period: period,
-                  category: category.text,
-                  startDate: startDate == null
-                      ? null
-                      : repo.dateKey(startDate!),
-                  deadline: deadline == null ? null : repo.dateKey(deadline!),
-                  metricName: metric.text,
-                  targetValue: target.text.trim().isEmpty
-                      ? null
-                      : double.parse(target.text.replaceAll(',', '.')),
-                  unit: unit.text,
-                  progress: double.parse(progress.text.replaceAll(',', '.')),
-                  parentId: parentId,
-                  status: goal?['status'] as String? ?? 'active',
-                  priority: priority,
-                  linkSource: linkSource,
-                  linkSourceId: linkSourceId,
-                  linkTarget: linkSource == null
-                      ? null
-                      : double.parse(
-                          linkTarget.text.trim().replaceAll(',', '.'),
-                        ),
-                );
-                if (dialogContext.mounted) Navigator.pop(dialogContext, true);
-              } catch (error) {
-                if (dialogContext.mounted) showOrvaError(dialogContext, error);
-              }
-            },
-            child: const Text('Salvar meta'),
-          ),
-        ],
       ),
     ),
   );
-  title.dispose();
-  description.dispose();
-  category.dispose();
-  metric.dispose();
-  target.dispose();
-  unit.dispose();
-  progress.dispose();
-  linkTarget.dispose();
   return result;
 }
 

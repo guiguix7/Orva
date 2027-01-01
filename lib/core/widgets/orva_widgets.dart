@@ -311,3 +311,31 @@ int intValue(Object? value, [int fallback = 0]) =>
     value is num ? value.toInt() : fallback;
 double doubleValue(Object? value, [double fallback = 0]) =>
     value is num ? value.toDouble() : fallback;
+
+/// Keeps controllers owned by a dialog alive until the route is fully disposed,
+/// including its exit animation. Disposing right after `showDialog` resolves
+/// can rebuild the exiting route against already-disposed controllers.
+class DialogDisposer extends StatefulWidget {
+  const DialogDisposer({
+    super.key,
+    required this.onDispose,
+    required this.child,
+  });
+
+  final VoidCallback onDispose;
+  final Widget child;
+
+  @override
+  State<DialogDisposer> createState() => _DialogDisposerState();
+}
+
+class _DialogDisposerState extends State<DialogDisposer> {
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

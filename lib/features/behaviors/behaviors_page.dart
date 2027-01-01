@@ -534,6 +534,10 @@ class _BehaviorEditorDialogState extends ConsumerState<_BehaviorEditorDialog> {
               onChanged: (value) => setState(() => _type = value ?? 'reduce'),
             ),
             const SizedBox(height: 10),
+            Text(
+              'Frequência por semana',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
             Row(
               children: [
                 Expanded(
@@ -542,10 +546,7 @@ class _BehaviorEditorDialogState extends ConsumerState<_BehaviorEditorDialog> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Frequência inicial',
-                      helperText: 'por semana',
-                    ),
+                    decoration: const InputDecoration(labelText: 'Inicial'),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -555,10 +556,7 @@ class _BehaviorEditorDialogState extends ConsumerState<_BehaviorEditorDialog> {
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Meta',
-                      helperText: 'por semana',
-                    ),
+                    decoration: const InputDecoration(labelText: 'Meta'),
                   ),
                 ),
               ],
@@ -779,30 +777,22 @@ class _OccurrenceDialogState extends ConsumerState<_OccurrenceDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _quantity,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Quantidade (opcional)',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: TextField(
-                    controller: _duration,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Minutos (opcional)',
-                    ),
-                  ),
-                ),
-              ],
+            TextField(
+              controller: _quantity,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Quantidade (opcional)',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _duration,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Minutos (opcional)',
+              ),
             ),
             const SizedBox(height: 8),
             TextField(

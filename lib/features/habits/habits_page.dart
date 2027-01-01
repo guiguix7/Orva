@@ -607,7 +607,8 @@ class _HabitEditorDialogState extends ConsumerState<_HabitEditorDialog> {
                         decimal: true,
                       ),
                       decoration: const InputDecoration(
-                        labelText: 'Meta diária (opcional)',
+                        labelText: 'Meta diária',
+                        hintText: 'Opcional',
                       ),
                     ),
                   ),
@@ -621,16 +622,11 @@ class _HabitEditorDialogState extends ConsumerState<_HabitEditorDialog> {
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
                 initialValue: _kind,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Tipo de hábito'),
                 items: const [
-                  DropdownMenuItem(
-                    value: 'positive',
-                    child: Text('Construir (hábito positivo)'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'reduction',
-                    child: Text('Reduzir (menos frequência)'),
-                  ),
+                  DropdownMenuItem(value: 'positive', child: Text('Construir')),
+                  DropdownMenuItem(value: 'reduction', child: Text('Reduzir')),
                 ],
                 onChanged: (value) =>
                     setState(() => _kind = value ?? 'positive'),
@@ -640,7 +636,8 @@ class _HabitEditorDialogState extends ConsumerState<_HabitEditorDialog> {
                 controller: _weeklyTarget,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Meta semanal (opcional)',
+                  labelText: 'Meta semanal',
+                  hintText: 'Opcional',
                   helperText: 'Veja o progresso no histórico do mês.',
                 ),
               ),

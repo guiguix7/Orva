@@ -102,62 +102,66 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
     String? habitId = habits.isEmpty ? null : habits.first['id'] as String;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialog) => StatefulBuilder(
-        builder: (context, setDialog) => AlertDialog(
-          title: Text(selected.title),
-          content: SizedBox(
-            width: 400,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(selected.description),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: days,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Duração em dias',
-                    ),
-                  ),
-                  if (selected.requiresHabit) ...[
+      builder: (dialog) => DialogDisposer(
+        onDispose: days.dispose,
+        child: StatefulBuilder(
+          builder: (context, setDialog) => AlertDialog(
+            title: Text(selected.title),
+            content: SizedBox(
+              width: 400,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(selected.description),
                     const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: habitId,
+                    TextField(
+                      controller: days,
+                      keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                        labelText: 'Hábito vinculado',
+                        labelText: 'Duração em dias',
                       ),
-                      items: [
-                        for (final habit in habits)
-                          DropdownMenuItem(
-                            value: habit['id'] as String,
-                            child: Text('${habit['name']}'),
-                          ),
-                      ],
-                      onChanged: (value) => setDialog(() => habitId = value),
+                    ),
+                    if (selected.requiresHabit) ...[
+                      const SizedBox(height: 12),
+                      DropdownButtonFormField<String>(
+                        initialValue: habitId,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Hábito vinculado',
+                        ),
+                        items: [
+                          for (final habit in habits)
+                            DropdownMenuItem(
+                              value: habit['id'] as String,
+                              child: Text('${habit['name']}'),
+                            ),
+                        ],
+                        onChanged: (value) => setDialog(() => habitId = value),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Text(
+                      'Começa hoje. O progresso integrado usa os registros reais '
+                      'existentes.',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  Text(
-                    'Começa hoje. O progresso integrado usa os registros reais '
-                    'existentes.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ],
+                ),
               ),
             ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('Começar missão'),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialog, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialog, true),
-              child: const Text('Começar missão'),
-            ),
-          ],
         ),
       ),
     );
@@ -188,8 +192,6 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
       }
     } catch (error) {
       if (mounted) showOrvaError(context, error);
-    } finally {
-      days.dispose();
     }
   }
 

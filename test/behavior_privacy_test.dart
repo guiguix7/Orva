@@ -221,10 +221,7 @@ void main() {
       find.widgetWithText(TextField, 'Nome *'),
       '$_sentinel novo',
     );
-    await tester.enterText(
-      find.widgetWithText(TextField, 'Frequência inicial'),
-      '-2',
-    );
+    await tester.enterText(find.widgetWithText(TextField, 'Inicial'), '-2');
     await tester.tap(find.text('Salvar'));
     await tester.pumpAndSettle();
 
