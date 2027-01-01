@@ -1,8 +1,8 @@
 /// Informações públicas do Orva usadas na área "Sobre o Orva".
 ///
 /// Mantenha [orvaVersion] igual à versão em `pubspec.yaml` e à release atual.
-const String orvaVersion = '4.2.0+15';
-const String orvaVersionName = '4.2.0';
+const String orvaVersion = '4.3.0+16';
+const String orvaVersionName = '4.3.0';
 const String orvaAuthorName = 'Guilherme Andraz';
 const String orvaRepoUrl = 'https://github.com/guiguix7/Orva';
 const String orvaWebUrl = 'https://guiguix7.github.io/Orva/';
@@ -23,6 +23,20 @@ class OrvaReleaseNote {
 }
 
 const List<OrvaReleaseNote> orvaReleaseNotes = [
+  OrvaReleaseNote(
+    version: '4.3.0',
+    date: '01/01/2027',
+    title:
+        'Hábitos 2.0, metas inteligentes, comportamentos e modelos de missão',
+    items: [
+      'Hábitos com tipo construir/reduzir, meta semanal, pausa e histórico mensal em calendário.',
+      'Metas com prioridade, etapas e progresso automático vinculado a hábitos, estudos, checklists ou missões.',
+      'Área privada de Comportamentos para registrar vontades e ocorrências separadas, com análise de frequência e gatilhos.',
+      'Modelos prontos de missão em Missões.',
+      'Revisão semanal e lista de compras incluídas nesta versão.',
+      'Backup e banco local atualizados para a versão 11, com atualização automática de backups antigos.',
+    ],
+  ),
   OrvaReleaseNote(
     version: '4.2.0',
     date: '31/12/2026',

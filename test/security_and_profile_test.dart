@@ -33,7 +33,10 @@ void main() {
       final saltA = PinSecurity.generateSalt();
       final saltB = PinSecurity.generateSalt();
       expect(saltA, isNot(saltB));
-      expect(PinSecurity.hash('1234', saltA), isNot(PinSecurity.hash('1234', saltB)));
+      expect(
+        PinSecurity.hash('1234', saltA),
+        isNot(PinSecurity.hash('1234', saltB)),
+      );
     });
 
     test('legacy salted SHA-256 PINs remain verifiable for safe migration', () {
@@ -44,14 +47,17 @@ void main() {
       expect(PinSecurity.needsUpgrade(legacy), isTrue);
     });
 
-    test('format validation rejects empty, short, long and non-numeric PINs', () {
-      expect(PinSecurity.validatePinFormat(''), isNotNull);
-      expect(PinSecurity.validatePinFormat('123'), isNotNull);
-      expect(PinSecurity.validatePinFormat('123456789'), isNotNull);
-      expect(PinSecurity.validatePinFormat('12ab'), isNotNull);
-      expect(PinSecurity.validatePinFormat('1234'), isNull);
-      expect(PinSecurity.validatePinFormat('12345678'), isNull);
-    });
+    test(
+      'format validation rejects empty, short, long and non-numeric PINs',
+      () {
+        expect(PinSecurity.validatePinFormat(''), isNotNull);
+        expect(PinSecurity.validatePinFormat('123'), isNotNull);
+        expect(PinSecurity.validatePinFormat('123456789'), isNotNull);
+        expect(PinSecurity.validatePinFormat('12ab'), isNotNull);
+        expect(PinSecurity.validatePinFormat('1234'), isNull);
+        expect(PinSecurity.validatePinFormat('12345678'), isNull);
+      },
+    );
   });
 
   group('Quote of the day', () {
@@ -63,7 +69,10 @@ void main() {
     });
 
     test('differs across different dates (not guaranteed for every pair, but the pool is > 1)', () {
-      final ids = {for (final d in List.generate(30, (i) => DateTime(2026, 1, i + 1))) quoteOfTheDay(d).id};
+      final ids = {
+        for (final d in List.generate(30, (i) => DateTime(2026, 1, i + 1)))
+          quoteOfTheDay(d).id,
+      };
       expect(ids.length, greaterThan(1));
     });
   });

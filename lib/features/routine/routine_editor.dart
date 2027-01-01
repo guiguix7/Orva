@@ -232,9 +232,16 @@ Future<bool?> showRoutineEditor(
                     const SizedBox(height: 6),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Duração: ${formatMinutes((endTime.hour * 60 + endTime.minute) - (startTime.hour * 60 + startTime.minute))} (calculada pelos horários)',
-                        style: Theme.of(context).textTheme.bodySmall,
+                      child: Builder(
+                        builder: (context) {
+                          final startMinute =
+                              startTime.hour * 60 + startTime.minute;
+                          final endMinute = endTime.hour * 60 + endTime.minute;
+                          return Text(
+                            'Duração: ${endMinute > startMinute ? formatMinutes(endMinute - startMinute) : '—'} (calculada pelos horários)',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          );
+                        },
                       ),
                     ),
                     const SizedBox(height: 12),

@@ -48,7 +48,10 @@ void main() {
 
       final exported = diagnostics.exportText();
       expect(exported, contains('ArgumentError'));
-      expect(exported, contains('detalhes omitidos para proteger dados pessoais'));
+      expect(
+        exported,
+        contains('detalhes omitidos para proteger dados pessoais'),
+      );
       expect(exported, isNot(contains('conteúdo íntimo do diário')));
     });
 

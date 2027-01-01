@@ -59,54 +59,42 @@ void main() {
     });
 
     test('streak skips rest days and reports recoverable missed days', () {
-      final activeThenRest = computeGamificationStreak(
-        const [
-          GamificationDay(date: '2026-01-05', state: 'active'),
-          GamificationDay(date: '2026-01-06', state: 'rest'),
-          GamificationDay(date: '2026-01-07', state: 'active'),
-          GamificationDay(date: '2026-01-08', state: 'pending'),
-        ],
-        shieldsAvailable: 0,
-      );
+      final activeThenRest = computeGamificationStreak(const [
+        GamificationDay(date: '2026-01-05', state: 'active'),
+        GamificationDay(date: '2026-01-06', state: 'rest'),
+        GamificationDay(date: '2026-01-07', state: 'active'),
+        GamificationDay(date: '2026-01-08', state: 'pending'),
+      ], shieldsAvailable: 0);
       expect(activeThenRest.current, 2);
       expect(activeThenRest.longest, 2);
       expect(activeThenRest.pendingMissedDates, isEmpty);
 
-      final withMissed = computeGamificationStreak(
-        const [
-          GamificationDay(date: '2026-01-05', state: 'active'),
-          GamificationDay(date: '2026-01-06', state: 'missed'),
-          GamificationDay(date: '2026-01-07', state: 'rest'),
-          GamificationDay(date: '2026-01-08', state: 'pending'),
-        ],
-        shieldsAvailable: 1,
-      );
+      final withMissed = computeGamificationStreak(const [
+        GamificationDay(date: '2026-01-05', state: 'active'),
+        GamificationDay(date: '2026-01-06', state: 'missed'),
+        GamificationDay(date: '2026-01-07', state: 'rest'),
+        GamificationDay(date: '2026-01-08', state: 'pending'),
+      ], shieldsAvailable: 1);
       expect(withMissed.current, 0);
       expect(withMissed.longest, 1);
       expect(withMissed.pendingMissedDates, ['2026-01-06']);
 
-      final acknowledged = computeGamificationStreak(
-        const [
-          GamificationDay(date: '2026-01-05', state: 'active'),
-          GamificationDay(
-            date: '2026-01-06',
-            state: 'missed',
-            acknowledged: true,
-          ),
-          GamificationDay(date: '2026-01-07', state: 'pending'),
-        ],
-        shieldsAvailable: 2,
-      );
+      final acknowledged = computeGamificationStreak(const [
+        GamificationDay(date: '2026-01-05', state: 'active'),
+        GamificationDay(
+          date: '2026-01-06',
+          state: 'missed',
+          acknowledged: true,
+        ),
+        GamificationDay(date: '2026-01-07', state: 'pending'),
+      ], shieldsAvailable: 2);
       expect(acknowledged.pendingMissedDates, isEmpty);
 
-      final shielded = computeGamificationStreak(
-        const [
-          GamificationDay(date: '2026-01-05', state: 'active'),
-          GamificationDay(date: '2026-01-06', state: 'shielded'),
-          GamificationDay(date: '2026-01-07', state: 'pending'),
-        ],
-        shieldsAvailable: 0,
-      );
+      final shielded = computeGamificationStreak(const [
+        GamificationDay(date: '2026-01-05', state: 'active'),
+        GamificationDay(date: '2026-01-06', state: 'shielded'),
+        GamificationDay(date: '2026-01-07', state: 'pending'),
+      ], shieldsAvailable: 0);
       expect(shielded.current, 2);
       expect(shielded.pendingMissedDates, isEmpty);
     });
@@ -155,7 +143,9 @@ void main() {
       expect(state.startedAt, key(monday));
 
       await repository.saveChecklist(title: 'Lista', recurrence: 'daily');
-      final checklist = (await repository.getChecklists(includeTemplates: false)).single;
+      final checklist = (await repository.getChecklists(
+        includeTemplates: false,
+      )).single;
       for (var i = 0; i < 6; i++) {
         await repository.addChecklistItem(
           checklistId: checklist['id'] as String,
@@ -186,11 +176,15 @@ void main() {
       );
       expect((awardRows.single['c'] as num).toInt(), 5);
 
-      final ledgerCountBefore = (await repository.rows('SELECT COUNT(*) AS c FROM xp_ledger'))
-          .single['c'] as num;
+      final ledgerCountBefore =
+          (await repository.rows('SELECT COUNT(*) AS c FROM xp_ledger'))
+                  .single['c']
+              as num;
       state = await repository.loadGamificationState(today: monday);
-      final ledgerCountAfter = (await repository.rows('SELECT COUNT(*) AS c FROM xp_ledger'))
-          .single['c'] as num;
+      final ledgerCountAfter =
+          (await repository.rows('SELECT COUNT(*) AS c FROM xp_ledger'))
+                  .single['c']
+              as num;
       expect(ledgerCountAfter, ledgerCountBefore);
       expect(state.totalXp, 35);
 
@@ -266,14 +260,28 @@ void main() {
       await repository.execute(
         '''INSERT INTO hobby_sessions(id,hobby_id,session_date,duration_minutes,note,created_at)
            VALUES(?,?,?,?,?,?)''',
-        ['hobby-14', hobby['id'], key(monday), 14, '', '2026-01-05T10:00:00.000'],
+        [
+          'hobby-14',
+          hobby['id'],
+          key(monday),
+          14,
+          '',
+          '2026-01-05T10:00:00.000',
+        ],
       );
       state = await repository.loadGamificationState(today: monday);
       expect(state.totalXp, 25);
       await repository.execute(
         '''INSERT INTO hobby_sessions(id,hobby_id,session_date,duration_minutes,note,created_at)
            VALUES(?,?,?,?,?,?)''',
-        ['hobby-15', hobby['id'], key(monday), 15, '', '2026-01-05T10:05:00.000'],
+        [
+          'hobby-15',
+          hobby['id'],
+          key(monday),
+          15,
+          '',
+          '2026-01-05T10:05:00.000',
+        ],
       );
       state = await repository.loadGamificationState(today: monday);
       expect(state.totalXp, 35); // +10 hobby
@@ -325,10 +333,10 @@ void main() {
       await repository.saveGoal(title: 'Concluir curso');
       final goal = (await repository.getGoals()).single;
       await repository.setGoalStatus(goal['id'] as String, 'completed');
-      await repository.execute(
-        'UPDATE goals SET updated_at=? WHERE id=?',
-        ['2026-01-05T11:00:00.000', goal['id']],
-      );
+      await repository.execute('UPDATE goals SET updated_at=? WHERE id=?', [
+        '2026-01-05T11:00:00.000',
+        goal['id'],
+      ]);
       state = await repository.loadGamificationState(today: monday);
       expect(state.totalXp, 80);
       expect(state.unlockedKeys, contains('badge:primeira_meta'));
@@ -342,12 +350,38 @@ void main() {
       await repository.execute(
         '''INSERT INTO obligation_rules(id,name,category,start_minute,end_minute,recurrence,weekdays_json,start_date,priority,is_active,created_at,updated_at)
            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)''',
-        ['rule-1', 'Obrigação', 'Pessoal', 540, 600, 'weekly', '[1]', '2026-01-01', 'normal', 1, '2026-01-01T00:00:00.000', '2026-01-01T00:00:00.000'],
+        [
+          'rule-1',
+          'Obrigação',
+          'Pessoal',
+          540,
+          600,
+          'weekly',
+          '[1]',
+          '2026-01-01',
+          'normal',
+          1,
+          '2026-01-01T00:00:00.000',
+          '2026-01-01T00:00:00.000',
+        ],
       );
       await repository.execute(
         '''INSERT INTO obligation_occurrences(id,rule_id,occurrence_date,name_snapshot,category_snapshot,start_minute,end_minute,ends_next_day,status,note_snapshot,created_at,updated_at)
            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)''',
-        ['occ-1', 'rule-1', key(monday), 'Obrigação', 'Pessoal', 540, 600, 0, 'completed', '', '2026-01-05T00:00:00.000', '2026-01-05T00:00:00.000'],
+        [
+          'occ-1',
+          'rule-1',
+          key(monday),
+          'Obrigação',
+          'Pessoal',
+          540,
+          600,
+          0,
+          'completed',
+          '',
+          '2026-01-05T00:00:00.000',
+          '2026-01-05T00:00:00.000',
+        ],
       );
       state = await repository.loadGamificationState(today: monday);
       expect(state.totalXp, 40);
@@ -380,31 +414,34 @@ void main() {
       expect(state.longestStreak, 2);
     });
 
-    test('recovery shield restores a missed day and is consumed once', () async {
-      await repository.loadGamificationState(today: monday);
-      await addExecution(monday);
-      await repository.loadGamificationState(today: monday);
+    test(
+      'recovery shield restores a missed day and is consumed once',
+      () async {
+        await repository.loadGamificationState(today: monday);
+        await addExecution(monday);
+        await repository.loadGamificationState(today: monday);
 
-      final wednesday = DateTime(2026, 1, 7);
-      var state = await repository.loadGamificationState(today: wednesday);
-      expect(state.currentStreak, 0);
-      expect(state.pendingRecoveryDates, ['2026-01-06']);
-      expect(state.canUseShield, isTrue);
+        final wednesday = DateTime(2026, 1, 7);
+        var state = await repository.loadGamificationState(today: wednesday);
+        expect(state.currentStreak, 0);
+        expect(state.pendingRecoveryDates, ['2026-01-06']);
+        expect(state.canUseShield, isTrue);
 
-      state = await repository.useRecoveryShield(today: wednesday);
-      expect(state.shieldsAvailable, 0);
-      expect(state.currentStreak, 2);
-      expect(state.pendingRecoveryDates, isEmpty);
-      expect(
-        state.recentDays.firstWhere((day) => day.date == '2026-01-06').state,
-        'shielded',
-      );
+        state = await repository.useRecoveryShield(today: wednesday);
+        expect(state.shieldsAvailable, 0);
+        expect(state.currentStreak, 2);
+        expect(state.pendingRecoveryDates, isEmpty);
+        expect(
+          state.recentDays.firstWhere((day) => day.date == '2026-01-06').state,
+          'shielded',
+        );
 
-      await addExecution(wednesday);
-      state = await repository.loadGamificationState(today: wednesday);
-      expect(state.currentStreak, 3);
-      expect(state.shieldsAvailable, 0);
-    });
+        await addExecution(wednesday);
+        state = await repository.loadGamificationState(today: wednesday);
+        expect(state.currentStreak, 3);
+        expect(state.shieldsAvailable, 0);
+      },
+    );
 
     test('declining recovery keeps the longest streak; auto-shield applies only when safe', () async {
       await repository.loadGamificationState(today: monday);
@@ -440,12 +477,16 @@ void main() {
         );
         await otherRepo.loadGamificationState(today: monday);
         await otherRepo.setGamificationAutoShield(true, today: monday);
-        final autoState = await otherRepo.loadGamificationState(today: wednesday);
+        final autoState = await otherRepo.loadGamificationState(
+          today: wednesday,
+        );
         expect(autoState.shieldsAvailable, 0);
         expect(autoState.pendingRecoveryDates, isEmpty);
         expect(autoState.currentStreak, 2);
         expect(
-          autoState.recentDays.firstWhere((day) => day.date == '2026-01-06').state,
+          autoState.recentDays
+              .firstWhere((day) => day.date == '2026-01-06')
+              .state,
           'shielded',
         );
       } finally {
@@ -476,134 +517,159 @@ void main() {
       expect(state.currentStreak, 1);
     });
 
-    test('seventh counted day earns a shield and unlocks milestone cosmetics', () async {
-      await repository.loadGamificationState(today: monday);
-      late GamificationState state;
-      for (var i = 0; i < 7; i++) {
-        final day = DateTime(2026, 1, 5 + i);
-        await addExecution(day);
-        state = await repository.loadGamificationState(today: day);
-      }
-      expect(state.currentStreak, 7);
-      expect(state.longestStreak, 7);
-      expect(state.shieldsAvailable, 2);
-      expect(state.totalXp, 210);
-      expect(state.level, 2);
-      expect(state.unlockedKeys, containsAll([
-        'badge:tres_dias',
-        'badge:semana_acesa',
-        'title:semana_acesa',
-        'palette:aurora',
-      ]));
-      expect(state.unlockDateFor('badge:tres_dias'), isNotNull);
-      expect(state.unlockDateFor('palette:aurora'), isNotNull);
-      expect(state.unlockDateFor('palette:floresta'), isNull);
-
-      // Break the streak: longest and unlocks remain permanent.
-      final nextMonday = DateTime(2026, 1, 12);
-      final tuesday = DateTime(2026, 1, 13);
-      state = await repository.loadGamificationState(today: tuesday);
-      expect(state.currentStreak, 0);
-      expect(state.longestStreak, 7);
-      expect(state.pendingRecoveryDates, ['2026-01-12']);
-      expect(state.unlockedKeys, contains('title:semana_acesa'));
-      expect(state.unlockedKeys, contains('palette:aurora'));
-      expect(nextMonday.weekday, DateTime.monday);
-
-      state = await repository.setGamificationTitle('title:semana_acesa', today: tuesday);
-      expect(state.displayTitle, 'Nível 2 · Semana acesa');
-      await expectLater(
-        repository.setGamificationTitle('title:constante', today: tuesday),
-        throwsArgumentError,
-      );
-      await repository.setGamificationAccentPalette('aurora', today: tuesday);
-      await expectLater(
-        repository.setGamificationAccentPalette('floresta', today: tuesday),
-        throwsStateError,
-      );
-      await expectLater(
-        repository.setGamificationHeroStyle('entardecer', today: tuesday),
-        throwsArgumentError,
-      );
-      await repository.setGamificationHeroStyle('classico', today: tuesday);
-    });
-
-    test('backup round-trips progression and v6 backups upgrade with empty tables', () async {
-      await repository.loadGamificationState(today: monday);
-      await addExecution(monday);
-      await repository.saveGoal(title: 'Meta backup');
-      final goal = (await repository.getGoals()).single;
-      await repository.setGoalStatus(goal['id'] as String, 'completed');
-      await repository.execute(
-        'UPDATE goals SET updated_at=? WHERE id=?',
-        ['2026-01-05T11:00:00.000', goal['id']],
-      );
-      final before = await repository.loadGamificationState(today: monday);
-      expect(before.unlockedKeys, contains('badge:primeira_meta'));
-      final backup = await repository.exportBackup();
-      expect(backup['version'], OrvaRepository.backupVersion);
-      expect(backup['version'], 8);
-      final data = backup['data'] as Map<String, Object?>;
-      expect((data['xp_ledger'] as List), isNotEmpty);
-      expect((data['gamification_unlocks'] as List), isNotEmpty);
-
-      final restoredDb = AppDatabase.forTesting(NativeDatabase.memory());
-      final restored = OrvaRepository(restoredDb);
-      try {
-        final decoded = jsonDecode(jsonEncode(backup)) as Map<String, dynamic>;
-        await restored.importBackup(decoded);
-        final after = await restored.loadGamificationState(today: monday);
-        expect(after.totalXp, before.totalXp);
-        expect(after.currentStreak, before.currentStreak);
-        expect(after.unlockedKeys, contains('badge:primeira_meta'));
-        expect(after.startedAt, before.startedAt);
-
-        // Simulate a v6 backup: no gamification tables and no progression settings.
-        final legacyData = Map<String, dynamic>.from(
-          decoded['data'] as Map<String, dynamic>,
-        );
-        for (final table in const [
-          'xp_ledger',
-          'gamification_days',
-          'gamification_shield_events',
-          'gamification_unlocks',
-          'missions',
-          'mission_occurrences',
-        ]) {
-          legacyData.remove(table);
+    test(
+      'seventh counted day earns a shield and unlocks milestone cosmetics',
+      () async {
+        await repository.loadGamificationState(today: monday);
+        late GamificationState state;
+        for (var i = 0; i < 7; i++) {
+          final day = DateTime(2026, 1, 5 + i);
+          await addExecution(day);
+          state = await repository.loadGamificationState(today: day);
         }
-        legacyData['settings'] = (legacyData['settings'] as List)
-            .where(
-              (row) =>
-                  !((row as Map)['setting_key'] as String)
-                      .startsWith('gamification_'),
-            )
-            .toList();
-        await restored.importBackup(<String, dynamic>{
-          'format': 'orva_backup',
-          'version': 6,
-          'exportedAt': decoded['exportedAt'],
-          'data': legacyData,
-        });
-        final fresh = await restored.loadGamificationState(today: monday);
-        expect(fresh.startedAt, key(monday));
-        expect(fresh.totalXp, 80);
-        expect(fresh.currentStreak, 1);
-        expect(fresh.unlockedKeys, contains('badge:primeira_meta'));
-        expect((await restored.getGoals()).length, 1);
-      } finally {
-        await restoredDb.close();
-      }
-    });
+        expect(state.currentStreak, 7);
+        expect(state.longestStreak, 7);
+        expect(state.shieldsAvailable, 2);
+        expect(state.totalXp, 210);
+        expect(state.level, 2);
+        expect(
+          state.unlockedKeys,
+          containsAll([
+            'badge:tres_dias',
+            'badge:semana_acesa',
+            'title:semana_acesa',
+            'palette:aurora',
+          ]),
+        );
+        expect(state.unlockDateFor('badge:tres_dias'), isNotNull);
+        expect(state.unlockDateFor('palette:aurora'), isNotNull);
+        expect(state.unlockDateFor('palette:floresta'), isNull);
+
+        // Break the streak: longest and unlocks remain permanent.
+        final nextMonday = DateTime(2026, 1, 12);
+        final tuesday = DateTime(2026, 1, 13);
+        state = await repository.loadGamificationState(today: tuesday);
+        expect(state.currentStreak, 0);
+        expect(state.longestStreak, 7);
+        expect(state.pendingRecoveryDates, ['2026-01-12']);
+        expect(state.unlockedKeys, contains('title:semana_acesa'));
+        expect(state.unlockedKeys, contains('palette:aurora'));
+        expect(nextMonday.weekday, DateTime.monday);
+
+        state = await repository.setGamificationTitle(
+          'title:semana_acesa',
+          today: tuesday,
+        );
+        expect(state.displayTitle, 'Nível 2 · Semana acesa');
+        await expectLater(
+          repository.setGamificationTitle('title:constante', today: tuesday),
+          throwsArgumentError,
+        );
+        await repository.setGamificationAccentPalette('aurora', today: tuesday);
+        await expectLater(
+          repository.setGamificationAccentPalette('floresta', today: tuesday),
+          throwsStateError,
+        );
+        await expectLater(
+          repository.setGamificationHeroStyle('entardecer', today: tuesday),
+          throwsArgumentError,
+        );
+        await repository.setGamificationHeroStyle('classico', today: tuesday);
+      },
+    );
+
+    test(
+      'backup round-trips progression and v6 backups upgrade with empty tables',
+      () async {
+        await repository.loadGamificationState(today: monday);
+        await addExecution(monday);
+        await repository.saveGoal(title: 'Meta backup');
+        final goal = (await repository.getGoals()).single;
+        await repository.setGoalStatus(goal['id'] as String, 'completed');
+        await repository.execute('UPDATE goals SET updated_at=? WHERE id=?', [
+          '2026-01-05T11:00:00.000',
+          goal['id'],
+        ]);
+        final before = await repository.loadGamificationState(today: monday);
+        expect(before.unlockedKeys, contains('badge:primeira_meta'));
+        final backup = await repository.exportBackup();
+        expect(backup['version'], OrvaRepository.backupVersion);
+        expect(backup['version'], 11);
+        final data = backup['data'] as Map<String, Object?>;
+        expect((data['xp_ledger'] as List), isNotEmpty);
+        expect((data['gamification_unlocks'] as List), isNotEmpty);
+
+        final restoredDb = AppDatabase.forTesting(NativeDatabase.memory());
+        final restored = OrvaRepository(restoredDb);
+        try {
+          final decoded =
+              jsonDecode(jsonEncode(backup)) as Map<String, dynamic>;
+          await restored.importBackup(decoded);
+          final after = await restored.loadGamificationState(today: monday);
+          expect(after.totalXp, before.totalXp);
+          expect(after.currentStreak, before.currentStreak);
+          expect(after.unlockedKeys, contains('badge:primeira_meta'));
+          expect(after.startedAt, before.startedAt);
+
+          // Simulate a v6 backup: no gamification tables and no progression settings.
+          final legacyData = Map<String, dynamic>.from(
+            decoded['data'] as Map<String, dynamic>,
+          );
+          for (final table in const [
+            'xp_ledger',
+            'gamification_days',
+            'gamification_shield_events',
+            'gamification_unlocks',
+            'missions',
+            'mission_occurrences',
+            'shopping_items',
+            'weekly_reviews',
+            'goal_milestones',
+            'behaviors',
+            'behavior_urges',
+            'behavior_occurrences',
+          ]) {
+            legacyData.remove(table);
+          }
+          legacyData['settings'] = (legacyData['settings'] as List)
+              .where(
+                (row) => !((row as Map)['setting_key'] as String).startsWith(
+                  'gamification_',
+                ),
+              )
+              .toList();
+          await restored.importBackup(<String, dynamic>{
+            'format': 'orva_backup',
+            'version': 6,
+            'exportedAt': decoded['exportedAt'],
+            'data': legacyData,
+          });
+          final fresh = await restored.loadGamificationState(today: monday);
+          expect(fresh.startedAt, key(monday));
+          expect(fresh.totalXp, 80);
+          expect(fresh.currentStreak, 1);
+          expect(fresh.unlockedKeys, contains('badge:primeira_meta'));
+          expect((await restored.getGoals()).length, 1);
+        } finally {
+          await restoredDb.close();
+        }
+      },
+    );
 
     test('upgrading a schema v6 database preserves records and adds gamification tables', () async {
-      final directory = await Directory.systemTemp.createTemp('orva_gamif_migration');
+      final directory = await Directory.systemTemp.createTemp(
+        'orva_gamif_migration',
+      );
       final file = File('${directory.path}/orva.sqlite');
       try {
         final first = AppDatabase.forTesting(NativeDatabase(file));
         final firstRepo = OrvaRepository(first);
         await firstRepo.saveNote(title: 'Nota antiga', content: 'Preservada');
-        await firstRepo.saveHabit(name: 'Leitura', unit: 'páginas', targetValue: 1);
+        await firstRepo.saveHabit(
+          name: 'Leitura',
+          unit: 'páginas',
+          targetValue: 1,
+        );
         final habit = (await firstRepo.getHabits()).single;
         await firstRepo.logHabit(
           habitId: habit['id'] as String,
@@ -616,6 +682,8 @@ void main() {
         await first.customStatement('DROP TABLE xp_ledger');
         await first.customStatement('DROP TABLE mission_occurrences');
         await first.customStatement('DROP TABLE missions');
+        await first.customStatement('DROP TABLE shopping_items');
+        await first.customStatement('DROP TABLE weekly_reviews');
         await first.customStatement('PRAGMA user_version = 6');
         await first.close();
 
@@ -636,7 +704,9 @@ void main() {
     });
   });
 
-  testWidgets('Journey page renders progression and changes the daily goal', (tester) async {
+  testWidgets('Journey page renders progression and changes the daily goal', (
+    tester,
+  ) async {
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final database = AppDatabase.forTesting(NativeDatabase.memory());

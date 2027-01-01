@@ -40,7 +40,8 @@ class _SourceEvent {
   String get key => '$sourceType|$sourceId';
 }
 
-DateTime _dateOnly(DateTime value) => DateTime(value.year, value.month, value.day);
+DateTime _dateOnly(DateTime value) =>
+    DateTime(value.year, value.month, value.day);
 
 String _todayKey(DateTime? today) =>
     Gamification.dateKey(_dateOnly(today ?? DateTime.now()));
@@ -65,7 +66,8 @@ extension GamificationRepository on OrvaRepository {
       }
       final startKey = startedAt;
       var shieldsRaw = await getSetting(_shieldsKey);
-      var shields = int.tryParse(shieldsRaw ?? '') ?? Gamification.startingShields;
+      var shields =
+          int.tryParse(shieldsRaw ?? '') ?? Gamification.startingShields;
       shields = shields.clamp(0, Gamification.maxShields);
       if (shieldsRaw == null) {
         await setSetting(_shieldsKey, shields.toString());
@@ -132,11 +134,16 @@ extension GamificationRepository on OrvaRepository {
         for (final event in events) event.key: event,
       };
 
-      final ledger = await rows('SELECT * FROM xp_ledger ORDER BY created_at, id');
-      final ledgerRows = ledger.map((row) => Map<String, Object?>.from(row)).toList();
+      final ledger = await rows(
+        'SELECT * FROM xp_ledger ORDER BY created_at, id',
+      );
+      final ledgerRows = ledger
+          .map((row) => Map<String, Object?>.from(row))
+          .toList();
       final reversedIds = <String>{
         for (final row in ledgerRows)
-          if (row['entry_kind'] == 'reversal' && row['reverses_entry_id'] is String)
+          if (row['entry_kind'] == 'reversal' &&
+              row['reverses_entry_id'] is String)
             row['reverses_entry_id'] as String,
       };
       final awardByKey = <String, Map<String, Object?>>{};
@@ -263,15 +270,16 @@ extension GamificationRepository on OrvaRepository {
       }
 
       // 3. Award new eligible sources deterministically.
-      final candidates = events.where((event) => !awardByKey.containsKey(event.key)).toList()
-        ..sort((a, b) {
-          final byDate = a.date.compareTo(b.date);
-          if (byDate != 0) return byDate;
-          final priorityA = Gamification.sourcePriority[a.sourceType] ?? 99;
-          final priorityB = Gamification.sourcePriority[b.sourceType] ?? 99;
-          if (priorityA != priorityB) return priorityA.compareTo(priorityB);
-          return a.sourceId.compareTo(b.sourceId);
-        });
+      final candidates =
+          events.where((event) => !awardByKey.containsKey(event.key)).toList()
+            ..sort((a, b) {
+              final byDate = a.date.compareTo(b.date);
+              if (byDate != 0) return byDate;
+              final priorityA = Gamification.sourcePriority[a.sourceType] ?? 99;
+              final priorityB = Gamification.sourcePriority[b.sourceType] ?? 99;
+              if (priorityA != priorityB) return priorityA.compareTo(priorityB);
+              return a.sourceId.compareTo(b.sourceId);
+            });
       for (final event in candidates) {
         final rule = Gamification.ruleFor(event.sourceType);
         if (rule == null) continue;
@@ -300,7 +308,8 @@ extension GamificationRepository on OrvaRepository {
         for (final date in Gamification.dateRange(startKey, todayKey)) {
           final key = 'daily_goal|$date';
           final existing = awardByKey[key];
-          final isActive = existing != null && !reversedIds.contains(existing['id']);
+          final isActive =
+              existing != null && !reversedIds.contains(existing['id']);
           final met = activeActionCount(date) >= dailyGoal;
           if (met) {
             if (existing == null && canAward('daily_goal', date, 10)) {
@@ -408,7 +417,8 @@ extension GamificationRepository on OrvaRepository {
               GamificationDay(
                 date: date,
                 state: state,
-                acknowledged: ((row?['acknowledged'] as num?)?.toInt() ?? 0) == 1,
+                acknowledged:
+                    ((row?['acknowledged'] as num?)?.toInt() ?? 0) == 1,
               ),
             );
           }
@@ -447,7 +457,9 @@ extension GamificationRepository on OrvaRepository {
 
       // 6. Shield earning: every 7th counted day in a run, max 2 held.
       final shieldEvents = <String>{
-        for (final row in await rows('SELECT event_date FROM gamification_shield_events'))
+        for (final row in await rows(
+          'SELECT event_date FROM gamification_shield_events',
+        ))
           row['event_date'] as String,
       };
       final positions = streak.countedPositions.entries.toList()
@@ -490,7 +502,9 @@ extension GamificationRepository on OrvaRepository {
         }
       }
       final existingUnlocks = <String>{
-        for (final row in await rows('SELECT unlock_key FROM gamification_unlocks'))
+        for (final row in await rows(
+          'SELECT unlock_key FROM gamification_unlocks',
+        ))
           row['unlock_key'] as String,
       };
       for (final item in Gamification.catalog) {
@@ -678,22 +692,27 @@ extension GamificationRepository on OrvaRepository {
           Gamification.defaultDailyGoal,
     );
     final autoShield = (await getSetting(_autoShieldKey)) == '1';
-    final shields = (int.tryParse(await getSetting(_shieldsKey) ?? '') ??
-            Gamification.startingShields)
-        .clamp(0, Gamification.maxShields);
+    final shields =
+        (int.tryParse(await getSetting(_shieldsKey) ?? '') ??
+                Gamification.startingShields)
+            .clamp(0, Gamification.maxShields);
     final pauseStart = await getSetting(_pauseStartKey);
     final pauseUntil = await getSetting(_pauseUntilKey);
-    final pauseActive = pauseStart != null &&
+    final pauseActive =
+        pauseStart != null &&
         pauseUntil != null &&
         _datePattern.hasMatch(pauseStart) &&
         _datePattern.hasMatch(pauseUntil) &&
         todayKey.compareTo(pauseStart) >= 0 &&
         todayKey.compareTo(pauseUntil) <= 0;
 
-    final ledger = await rows('SELECT * FROM xp_ledger ORDER BY created_at DESC, id DESC');
+    final ledger = await rows(
+      'SELECT * FROM xp_ledger ORDER BY created_at DESC, id DESC',
+    );
     final reversedIds = <String>{
       for (final row in ledger)
-        if (row['entry_kind'] == 'reversal' && row['reverses_entry_id'] is String)
+        if (row['entry_kind'] == 'reversal' &&
+            row['reverses_entry_id'] is String)
           row['reverses_entry_id'] as String,
     };
     final totalXp = Gamification.netXp(
@@ -746,9 +765,8 @@ extension GamificationRepository on OrvaRepository {
       shieldsAvailable: shields,
     );
     final pending = streak.pendingMissedDates;
-    final canUseShield = pending.isNotEmpty &&
-        shields > 0 &&
-        shields >= pending.length;
+    final canUseShield =
+        pending.isNotEmpty && shields > 0 && shields >= pending.length;
 
     final recentDays = <GamificationDayView>[];
     for (var offset = -6; offset <= 0; offset++) {
@@ -772,7 +790,9 @@ extension GamificationRepository on OrvaRepository {
     }
 
     final unlocks = await rows('SELECT * FROM gamification_unlocks');
-    final unlockedKeys = {for (final row in unlocks) row['unlock_key'] as String};
+    final unlockedKeys = {
+      for (final row in unlocks) row['unlock_key'] as String,
+    };
     final unlockDates = {
       for (final row in unlocks)
         row['unlock_key'] as String: row['unlocked_at'] as String,
@@ -785,7 +805,8 @@ extension GamificationRepository on OrvaRepository {
         !unlockedKeys.contains(titleItem.key)) {
       selectedTitle = '';
     }
-    String heroStyle = await getSetting(_heroStyleKey) ?? Gamification.freeHeroStyle;
+    String heroStyle =
+        await getSetting(_heroStyleKey) ?? Gamification.freeHeroStyle;
     if (!Gamification.isFreeHeroStyle(heroStyle)) {
       final item = Gamification.heroItemForId(heroStyle);
       if (item == null || !unlockedKeys.contains(item.key)) {
@@ -827,9 +848,10 @@ extension GamificationRepository on OrvaRepository {
       seenMilestones,
     );
     final reminderEnabled = (await getSetting(_reminderEnabledKey)) == '1';
-    final reminderMinute = (int.tryParse(await getSetting(_reminderMinuteKey) ?? '') ??
-            defaultReminderMinute)
-        .clamp(0, 1439);
+    final reminderMinute =
+        (int.tryParse(await getSetting(_reminderMinuteKey) ?? '') ??
+                defaultReminderMinute)
+            .clamp(0, 1439);
 
     return GamificationState(
       totalXp: totalXp,
@@ -871,7 +893,8 @@ extension GamificationRepository on OrvaRepository {
     if (!state.canUseShield || state.pendingRecoveryDates.isEmpty) {
       return state;
     }
-    final remaining = state.shieldsAvailable - state.pendingRecoveryDates.length;
+    final remaining =
+        state.shieldsAvailable - state.pendingRecoveryDates.length;
     await db.transaction(() async {
       for (final date in state.pendingRecoveryDates) {
         await execute(
@@ -879,7 +902,10 @@ extension GamificationRepository on OrvaRepository {
           [timestamp(), date],
         );
       }
-      await setSetting(_shieldsKey, remaining.clamp(0, Gamification.maxShields).toString());
+      await setSetting(
+        _shieldsKey,
+        remaining.clamp(0, Gamification.maxShields).toString(),
+      );
     });
     return loadGamificationState(today: today);
   }

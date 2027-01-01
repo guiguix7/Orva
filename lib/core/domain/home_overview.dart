@@ -365,7 +365,9 @@ final class HabitReport {
 /// Builds per-habit consistency from real habit logs.
 ///
 /// [logsByHabit] maps a habit id to a map of `yyyy-MM-dd` -> quantity. A day
-/// counts as logged only when the recorded quantity is greater than zero.
+/// counts as done only when the daily target is reached; habits without a
+/// target count with any positive quantity. This matches the Chama rule and
+/// keeps partial progress from reading as a completed habit.
 HabitReport buildHabitReport({
   required List<HabitRecord> habits,
   required Map<String, Map<String, double>> logsByHabit,
@@ -392,7 +394,10 @@ HabitReport buildHabitReport({
       final isEligible =
           habit.activeWeekdays.isEmpty ||
           habit.activeWeekdays.contains(date.weekday);
-      final isLogged = (logs[_dateKey(date)] ?? 0) > 0;
+      final quantity = logs[_dateKey(date)] ?? 0;
+      final isLogged = habit.target != null && habit.target! > 0
+          ? quantity >= habit.target!
+          : quantity > 0;
       if (isEligible) {
         eligible++;
         if (isLogged) logged++;

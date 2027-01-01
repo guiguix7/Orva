@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/database/goals_extra_repository.dart';
+import '../../core/database/habits_repository.dart';
 import '../../core/database/orva_repository.dart';
+import '../../core/database/study_repository.dart';
+import '../../core/domain/goal_progress.dart';
 import '../../core/domain/orva_calculations.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_skeleton.dart';
@@ -39,9 +43,9 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final goals = await ref
-          .read(repositoryProvider)
-          .getGoals(status: _filter);
+      final repo = ref.read(repositoryProvider);
+      await repo.refreshLinkedGoalProgress();
+      final goals = await repo.getGoals(status: _filter);
       if (!mounted) return;
       setState(() {
         _goals = goals;
@@ -174,6 +178,7 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
                             );
                             await _load();
                           },
+                          onMilestones: () => _showMilestones(_goals[index]),
                           onComplete: () async {
                             final current = _goals[index];
                             final next =
@@ -206,6 +211,14 @@ class _GoalsPageState extends ConsumerState<GoalsPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _showMilestones(Map<String, Object?> goal) async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _MilestonesDialog(goal: goal),
+    );
+    await _load();
   }
 
   Future<void> _showGoalHistory(Map<String, Object?> goal) async {
@@ -268,6 +281,7 @@ class _GoalCard extends StatelessWidget {
     required this.goal,
     required this.onTap,
     required this.onEdit,
+    required this.onMilestones,
     required this.onComplete,
     required this.onArchive,
     required this.onRestore,
@@ -276,6 +290,7 @@ class _GoalCard extends StatelessWidget {
   final Map<String, Object?> goal;
   final VoidCallback onTap;
   final VoidCallback onEdit;
+  final VoidCallback onMilestones;
   final VoidCallback onComplete;
   final VoidCallback onArchive;
   final VoidCallback onRestore;
@@ -328,6 +343,7 @@ class _GoalCard extends StatelessWidget {
                 tooltip: 'Ações da meta',
                 onSelected: (choice) {
                   if (choice == 'edit') onEdit();
+                  if (choice == 'milestones') onMilestones();
                   if (choice == 'complete') onComplete();
                   if (choice == 'archive') onArchive();
                   if (choice == 'restore') onRestore();
@@ -335,6 +351,10 @@ class _GoalCard extends StatelessWidget {
                 },
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 'edit', child: Text('Editar')),
+                  const PopupMenuItem(
+                    value: 'milestones',
+                    child: Text('Etapas'),
+                  ),
                   PopupMenuItem(
                     value: 'complete',
                     child: Text(
@@ -412,6 +432,17 @@ class _GoalCard extends StatelessWidget {
                   label:
                       'Alvo ${goal['target_value']}${goal['unit'] == null ? '' : ' ${goal['unit']}'}',
                 ),
+              if (goal['link_source'] != null)
+                _MetaChip(
+                  label:
+                      'Automático: ${goalLinkSourceLabel(goal['link_source'] as String?)}',
+                ),
+              if ((goal['priority'] as String? ?? 'normal') != 'normal')
+                _MetaChip(
+                  label: goal['priority'] == 'high'
+                      ? 'Prioridade alta'
+                      : 'Prioridade baixa',
+                ),
             ],
           ),
         ],
@@ -452,6 +483,8 @@ Future<bool?> showGoalEditor(
 }) async {
   final repo = ref.read(repositoryProvider);
   final goals = await repo.getGoals();
+  final habits = await repo.getHabits();
+  final subjects = await repo.getStudySubjects();
   if (!context.mounted) return false;
   final title = TextEditingController(text: goal?['title'] as String? ?? '');
   final description = TextEditingController(
@@ -470,7 +503,13 @@ Future<bool?> showGoalEditor(
   final progress = TextEditingController(
     text: (goal?['progress_value'] as num?)?.toString() ?? '0',
   );
+  final linkTarget = TextEditingController(
+    text: (goal?['link_target'] as num?)?.toString() ?? '',
+  );
   String period = goal?['period'] as String? ?? 'open';
+  String priority = goal?['priority'] as String? ?? 'normal';
+  String? linkSource = goal?['link_source'] as String?;
+  String? linkSourceId = goal?['link_source_id'] as String?;
   String? parentId = goal?['parent_id'] as String?;
   DateTime? startDate =
       _parseDate(goal?['start_date'] as String?) ??
@@ -607,6 +646,115 @@ Future<bool?> showGoalEditor(
                     onChanged: (value) => setState(() => parentId = value),
                   ),
                   const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: priority,
+                    decoration: const InputDecoration(labelText: 'Prioridade'),
+                    items: const [
+                      DropdownMenuItem(value: 'low', child: Text('Baixa')),
+                      DropdownMenuItem(value: 'normal', child: Text('Normal')),
+                      DropdownMenuItem(value: 'high', child: Text('Alta')),
+                    ],
+                    onChanged: (value) =>
+                        setState(() => priority = value ?? 'normal'),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String?>(
+                    initialValue: linkSource,
+                    decoration: const InputDecoration(
+                      labelText: 'Progresso automático por registro',
+                    ),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('Manual'),
+                      ),
+                      ...goalLinkSources.entries.map(
+                        (entry) => DropdownMenuItem<String?>(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                      ),
+                    ],
+                    onChanged: (value) => setState(() {
+                      linkSource = value;
+                      linkSourceId = null;
+                    }),
+                  ),
+                  if (linkSource == 'habit') ...[
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String?>(
+                      initialValue: linkSourceId,
+                      decoration: const InputDecoration(
+                        labelText: 'Hábito vinculado',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Todos os hábitos'),
+                        ),
+                        ...habits.map(
+                          (item) => DropdownMenuItem<String?>(
+                            value: item['id'] as String,
+                            child: Text('${item['name']}'),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => linkSourceId = value),
+                    ),
+                  ],
+                  if (linkSource == 'study') ...[
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String?>(
+                      initialValue: linkSourceId,
+                      decoration: const InputDecoration(
+                        labelText: 'Matéria vinculada',
+                      ),
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('Todos os estudos'),
+                        ),
+                        ...subjects.map(
+                          (item) => DropdownMenuItem<String?>(
+                            value: item['id'] as String,
+                            child: Text('${item['name']}'),
+                          ),
+                        ),
+                      ],
+                      onChanged: (value) =>
+                          setState(() => linkSourceId = value),
+                    ),
+                  ],
+                  if (linkSource != null) ...[
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      controller: linkTarget,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: 'Valor-alvo para 100%',
+                        helperText: linkSource == 'study'
+                            ? 'Minutos registrados'
+                            : linkSource == 'habit'
+                            ? 'Soma das quantidades registradas'
+                            : linkSource == 'checklist'
+                            ? 'Itens de checklist concluídos'
+                            : 'Missões concluídas',
+                      ),
+                      validator: (value) {
+                        if (linkSource == null) return null;
+                        final parsed = double.tryParse(
+                          (value ?? '').replaceAll(',', '.'),
+                        );
+                        return parsed == null || !parsed.isFinite || parsed <= 0
+                            ? 'Informe um alvo maior que zero.'
+                            : null;
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 12),
                   Row(
                     children: [
                       Expanded(
@@ -651,27 +799,39 @@ Future<bool?> showGoalEditor(
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  TextFormField(
-                    controller: progress,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+                  if (linkSource == null) ...[
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: progress,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Progresso manual (%)',
+                      ),
+                      validator: (value) {
+                        final number = double.tryParse(
+                          (value ?? '').replaceAll(',', '.'),
+                        );
+                        return number == null ||
+                                !number.isFinite ||
+                                number < 0 ||
+                                number > 100
+                            ? 'Use um valor de 0 a 100.'
+                            : null;
+                      },
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Progresso manual (%)',
+                  ] else
+                    const SizedBox(height: 8),
+                  if (linkSource != null)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'O progresso vem dos registros reais e não pode ser '
+                        'editado à mão enquanto o vínculo existir.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ),
-                    validator: (value) {
-                      final number = double.tryParse(
-                        (value ?? '').replaceAll(',', '.'),
-                      );
-                      return number == null ||
-                              !number.isFinite ||
-                              number < 0 ||
-                              number > 100
-                          ? 'Use um valor de 0 a 100.'
-                          : null;
-                    },
-                  ),
                   const SizedBox(height: 5),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -712,6 +872,14 @@ Future<bool?> showGoalEditor(
                   progress: double.parse(progress.text.replaceAll(',', '.')),
                   parentId: parentId,
                   status: goal?['status'] as String? ?? 'active',
+                  priority: priority,
+                  linkSource: linkSource,
+                  linkSourceId: linkSourceId,
+                  linkTarget: linkSource == null
+                      ? null
+                      : double.parse(
+                          linkTarget.text.trim().replaceAll(',', '.'),
+                        ),
                 );
                 if (dialogContext.mounted) Navigator.pop(dialogContext, true);
               } catch (error) {
@@ -731,11 +899,173 @@ Future<bool?> showGoalEditor(
   target.dispose();
   unit.dispose();
   progress.dispose();
+  linkTarget.dispose();
   return result;
 }
 
 DateTime? _parseDate(String? value) =>
     value == null ? null : DateTime.tryParse(value);
+
+class _MilestonesDialog extends ConsumerStatefulWidget {
+  const _MilestonesDialog({required this.goal});
+  final Map<String, Object?> goal;
+  @override
+  ConsumerState<_MilestonesDialog> createState() => _MilestonesDialogState();
+}
+
+class _MilestonesDialogState extends ConsumerState<_MilestonesDialog> {
+  final _title = TextEditingController();
+  List<Map<String, Object?>> _milestones = [];
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final items = await ref
+          .read(repositoryProvider)
+          .getGoalMilestones(widget.goal['id'] as String);
+      if (!mounted) return;
+      setState(() {
+        _milestones = items;
+        _loading = false;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() => _loading = false);
+        showOrvaError(context, error);
+      }
+    }
+  }
+
+  Future<void> _add() async {
+    if (_title.text.trim().isEmpty) return;
+    try {
+      await ref
+          .read(repositoryProvider)
+          .saveGoalMilestone(
+            goalId: widget.goal['id'] as String,
+            title: _title.text,
+          );
+      _title.clear();
+      await _load();
+    } catch (error) {
+      if (mounted) showOrvaError(context, error);
+    }
+  }
+
+  Future<void> _toggle(Map<String, Object?> milestone) async {
+    try {
+      await ref
+          .read(repositoryProvider)
+          .setGoalMilestoneDone(
+            milestone['id'] as String,
+            milestone['is_done'] != 1,
+          );
+      await _load();
+    } catch (error) {
+      if (mounted) showOrvaError(context, error);
+    }
+  }
+
+  Future<void> _delete(Map<String, Object?> milestone) async {
+    try {
+      await ref
+          .read(repositoryProvider)
+          .deleteGoalMilestone(milestone['id'] as String);
+      await _load();
+    } catch (error) {
+      if (mounted) showOrvaError(context, error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('Etapas de ${widget.goal['title']}'),
+    content: SizedBox(
+      width: 400,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _title,
+                  decoration: const InputDecoration(labelText: 'Nova etapa'),
+                  onSubmitted: (_) => _add(),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Adicionar etapa',
+                onPressed: _add,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (_loading)
+            const LinearProgressIndicator()
+          else if (_milestones.isEmpty)
+            const Text('Nenhuma etapa ainda.')
+          else
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  children: [
+                    for (final milestone in _milestones)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Checkbox(
+                          value: milestone['is_done'] == 1,
+                          onChanged: (_) => _toggle(milestone),
+                        ),
+                        title: Text(
+                          '${milestone['title']}',
+                          style: milestone['is_done'] == 1
+                              ? const TextStyle(
+                                  decoration: TextDecoration.lineThrough,
+                                )
+                              : null,
+                        ),
+                        trailing: IconButton(
+                          tooltip: 'Excluir etapa',
+                          icon: const Icon(Icons.delete_outline, size: 20),
+                          onPressed: () => _delete(milestone),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Text(
+            'As etapas organizam o caminho; o progresso automático vem dos '
+            'registros vinculados.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Fechar'),
+      ),
+    ],
+  );
+}
 
 class _DateSelect extends StatelessWidget {
   const _DateSelect({

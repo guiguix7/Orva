@@ -13,8 +13,9 @@ import '../logging/orva_diagnostics.dart';
 /// where enrollment listing is reliable, a non-empty enrollment list is
 /// required before enabling the biometric option.
 abstract final class OrvaBiometricSupport {
-  static const MethodChannel _deviceChannel =
-      MethodChannel('com.appguilherme.orva/device_info');
+  static const MethodChannel _deviceChannel = MethodChannel(
+    'com.appguilherme.orva/device_info',
+  );
 
   static Future<bool> canAuthenticate(LocalAuthentication auth) async {
     try {

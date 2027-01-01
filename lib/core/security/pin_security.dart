@@ -8,6 +8,7 @@ library;
 
 import 'dart:convert';
 import 'dart:math';
+
 import 'package:crypto/crypto.dart';
 
 class PinSecurity {
@@ -43,14 +44,18 @@ class PinSecurity {
       final rounds = int.tryParse(parts[1]);
       // Bound work when reading a hash from local storage. Refuse suspicious
       // values rather than allowing a corrupted file to freeze the UI.
-      if (rounds == null || rounds < iterations || rounds > _maxAcceptedIterations) {
+      if (rounds == null ||
+          rounds < iterations ||
+          rounds > _maxAcceptedIterations) {
         return false;
       }
-      final actual = _toHex(_pbkdf2(
-        password: utf8.encode(pin),
-        salt: utf8.encode(storedSalt),
-        rounds: rounds,
-      ));
+      final actual = _toHex(
+        _pbkdf2(
+          password: utf8.encode(pin),
+          salt: utf8.encode(storedSalt),
+          rounds: rounds,
+        ),
+      );
       return _constantTimeEquals(actual, parts[2]);
     }
 

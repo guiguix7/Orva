@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/database/habits_repository.dart';
 import '../../core/database/missions_repository.dart';
 import '../../core/database/orva_repository.dart';
+import '../../core/domain/mission_templates.dart';
 import '../../core/domain/missions.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/widgets/orva_widgets.dart';
@@ -51,6 +52,147 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
     if (saved == true) await _load();
   }
 
+  Future<void> _showTemplates() async {
+    final selected = await showModalBottomSheet<MissionTemplate>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+          children: [
+            Text(
+              'Modelos de missão',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Escolha um modelo, ajuste a duração e comece. O XP segue as '
+              'regras atuais de missões.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            for (final template in missionTemplates)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.flag_circle_outlined),
+                title: Text(template.title),
+                subtitle: Text(template.description),
+                onTap: () => Navigator.pop(sheetContext, template),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    final repo = ref.read(repositoryProvider);
+    final habits = selected.requiresHabit
+        ? await repo.getHabits()
+        : const <Map<String, Object?>>[];
+    if (!mounted) return;
+    if (selected.requiresHabit && habits.isEmpty) {
+      showOrvaMessage(
+        context,
+        'Crie um hábito ativo antes de usar este modelo.',
+      );
+      return;
+    }
+    final days = TextEditingController(text: '${selected.defaultDays}');
+    String? habitId = habits.isEmpty ? null : habits.first['id'] as String;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, setDialog) => AlertDialog(
+          title: Text(selected.title),
+          content: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(selected.description),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: days,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Duração em dias',
+                    ),
+                  ),
+                  if (selected.requiresHabit) ...[
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      initialValue: habitId,
+                      decoration: const InputDecoration(
+                        labelText: 'Hábito vinculado',
+                      ),
+                      items: [
+                        for (final habit in habits)
+                          DropdownMenuItem(
+                            value: habit['id'] as String,
+                            child: Text('${habit['name']}'),
+                          ),
+                      ],
+                      onChanged: (value) => setDialog(() => habitId = value),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Text(
+                    'Começa hoje. O progresso integrado usa os registros reais '
+                    'existentes.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Começar missão'),
+            ),
+          ],
+        ),
+      ),
+    );
+    try {
+      if (confirmed == true) {
+        final duration = int.tryParse(days.text.trim());
+        if (duration == null || duration < 1 || duration > 365) {
+          if (mounted)
+            showOrvaMessage(context, 'Use uma duração de 1 a 365 dias.');
+          return;
+        }
+        final today = DateTime.now();
+        final start = DateTime(today.year, today.month, today.day);
+        final end = DateTime(start.year, start.month, start.day + duration - 1);
+        await repo.saveMission(
+          title: selected.title,
+          description: selected.description,
+          cadence: selected.cadence,
+          mode: selected.mode,
+          criteriaType: selected.criteriaType,
+          sourceType: selected.sourceType,
+          sourceId: habitId,
+          threshold: selected.threshold,
+          startDate: repo.dateKey(start),
+          endDate: repo.dateKey(end),
+        );
+        await _load();
+      }
+    } catch (error) {
+      if (mounted) showOrvaError(context, error);
+    } finally {
+      days.dispose();
+    }
+  }
+
   Future<void> _complete(MissionBoardItem item) async {
     final occurrenceId = item.occurrenceId;
     if (occurrenceId == null) return;
@@ -58,9 +200,8 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
       await runGamificationAction(
         context,
         ref,
-        () => ref
-            .read(repositoryProvider)
-            .completeMissionManually(occurrenceId),
+        () =>
+            ref.read(repositoryProvider).completeMissionManually(occurrenceId),
         message: 'Missão concluída.',
       );
       await _load();
@@ -76,9 +217,8 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
       await runGamificationAction(
         context,
         ref,
-        () => ref
-            .read(repositoryProvider)
-            .reopenMissionOccurrence(occurrenceId),
+        () =>
+            ref.read(repositoryProvider).reopenMissionOccurrence(occurrenceId),
         message: 'Missão reaberta. O XP foi ajustado.',
       );
       await _load();
@@ -146,8 +286,7 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
                       ? const OrvaEmptyState(
                           icon: Icons.history_rounded,
                           title: 'Sem ocorrências ainda',
-                          message:
-                              'As ocorrências aparecem quando o período atual começa.',
+                          message: 'As ocorrências aparecem quando o período atual começa.',
                           compact: true,
                         )
                       : ListView.separated(
@@ -230,7 +369,16 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
         .where((item) => item.archived == _showArchived)
         .toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Missões')),
+      appBar: AppBar(
+        title: const Text('Missões'),
+        actions: [
+          IconButton(
+            tooltip: 'Modelos de missão',
+            icon: const Icon(Icons.library_books_outlined),
+            onPressed: _showTemplates,
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'missions-create',
         onPressed: () => _edit(),
@@ -316,9 +464,7 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
-                  integrated
-                      ? Icons.auto_awesome_rounded
-                      : Icons.flag_outlined,
+                  integrated ? Icons.auto_awesome_rounded : Icons.flag_outlined,
                   color: const Color(0xFF9B701A),
                 ),
               ),
@@ -350,10 +496,15 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
                 },
                 itemBuilder: (_) => [
                   const PopupMenuItem(value: 'edit', child: Text('Editar')),
-                  const PopupMenuItem(value: 'history', child: Text('Histórico')),
+                  const PopupMenuItem(
+                    value: 'history',
+                    child: Text('Histórico'),
+                  ),
                   PopupMenuItem(
                     value: 'archive',
-                    child: Text(item.archived ? 'Restaurar missão' : 'Arquivar'),
+                    child: Text(
+                      item.archived ? 'Restaurar missão' : 'Arquivar',
+                    ),
                   ),
                 ],
               ),
@@ -361,7 +512,10 @@ class _MissionsPageState extends ConsumerState<MissionsPage> {
           ),
           if (item.description.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(item.description, style: Theme.of(context).textTheme.bodyMedium),
+            Text(
+              item.description,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
           ],
           const SizedBox(height: 12),
           if (integrated && item.criteriaType != null && !item.archived) ...[
@@ -452,7 +606,6 @@ class _MissionEditorState extends ConsumerState<_MissionEditor> {
   late final TextEditingController _title;
   late final TextEditingController _description;
   late final TextEditingController _threshold;
-  late final TextEditingController _reward;
   late String _cadence;
   late String _mode;
   late String? _criteria;
@@ -472,7 +625,6 @@ class _MissionEditorState extends ConsumerState<_MissionEditor> {
     _threshold = TextEditingController(
       text: item == null ? '1' : _number(item.threshold),
     );
-    _reward = TextEditingController(text: '${item?.rewardXp ?? 20}');
     _cadence = item?.cadence ?? MissionCadence.daily;
     _mode = item?.mode ?? 'manual';
     _criteria = item?.criteriaType;
@@ -502,14 +654,11 @@ class _MissionEditorState extends ConsumerState<_MissionEditor> {
     _title.dispose();
     _description.dispose();
     _threshold.dispose();
-    _reward.dispose();
     super.dispose();
   }
 
   Future<void> _pickDate({required bool start}) async {
-    final current = DateTime.tryParse(
-      (start ? _startDate : _endDate) ?? '',
-    );
+    final current = DateTime.tryParse((start ? _startDate : _endDate) ?? '');
     final picked = await showDatePicker(
       context: context,
       initialDate: current ?? DateTime.now(),
@@ -530,15 +679,10 @@ class _MissionEditorState extends ConsumerState<_MissionEditor> {
 
   Future<void> _save() async {
     if (_saving) return;
-    final reward = int.tryParse(_reward.text.trim());
     final threshold =
         double.tryParse(_threshold.text.trim().replaceAll(',', '.')) ?? 1;
     if (_title.text.trim().isEmpty) {
       showOrvaMessage(context, 'Informe um título para a missão.');
-      return;
-    }
-    if (reward == null || reward < 5 || reward > 100) {
-      showOrvaMessage(context, 'O XP da missão deve ficar entre 5 e 100.');
       return;
     }
     if (_mode == 'integrated' &&
@@ -552,22 +696,23 @@ class _MissionEditorState extends ConsumerState<_MissionEditor> {
     }
     setState(() => _saving = true);
     try {
-      await ref.read(repositoryProvider).saveMission(
-        id: widget.item?.missionId,
-        title: _title.text,
-        description: _description.text,
-        cadence: _cadence,
-        mode: _mode,
-        criteriaType: _mode == 'integrated' ? _criteria : null,
-        sourceType: _mode == 'integrated' ? _source : null,
-        sourceId: _mode == 'integrated' && _source == MissionCriteria.habit
-            ? _habitId
-            : null,
-        threshold: _mode == 'integrated' ? threshold : 1,
-        rewardXp: reward,
-        startDate: _startDate,
-        endDate: _endDate,
-      );
+      await ref
+          .read(repositoryProvider)
+          .saveMission(
+            id: widget.item?.missionId,
+            title: _title.text,
+            description: _description.text,
+            cadence: _cadence,
+            mode: _mode,
+            criteriaType: _mode == 'integrated' ? _criteria : null,
+            sourceType: _mode == 'integrated' ? _source : null,
+            sourceId: _mode == 'integrated' && _source == MissionCriteria.habit
+                ? _habitId
+                : null,
+            threshold: _mode == 'integrated' ? threshold : 1,
+            startDate: _startDate,
+            endDate: _endDate,
+          );
       if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) {
@@ -600,7 +745,9 @@ class _MissionEditorState extends ConsumerState<_MissionEditor> {
               TextField(
                 controller: _description,
                 maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Descrição (opcional)'),
+                decoration: const InputDecoration(
+                  labelText: 'Descrição (opcional)',
+                ),
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
@@ -624,7 +771,8 @@ class _MissionEditorState extends ConsumerState<_MissionEditor> {
                 ],
                 selected: {_mode},
                 showSelectedIcon: false,
-                onSelectionChanged: (value) => setState(() => _mode = value.first),
+                onSelectionChanged: (value) =>
+                    setState(() => _mode = value.first),
               ),
               if (_mode == 'integrated') ...[
                 const SizedBox(height: 10),
@@ -659,7 +807,9 @@ class _MissionEditorState extends ConsumerState<_MissionEditor> {
                 DropdownButtonFormField<String>(
                   initialValue: sources.contains(_source) ? _source : null,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Fonte dos registros'),
+                  decoration: const InputDecoration(
+                    labelText: 'Fonte dos registros',
+                  ),
                   items: [
                     for (final source in sources)
                       DropdownMenuItem(
@@ -708,11 +858,20 @@ class _MissionEditorState extends ConsumerState<_MissionEditor> {
                 ),
               ],
               const SizedBox(height: 10),
-              TextField(
-                controller: _reward,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'XP ao concluir (5 a 100)',
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: OrvaColors.mustard.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'Recompensa fixa: ${MissionRewards.label(_cadence)} '
+                  'ao concluir. O valor não é editável.',
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
               const SizedBox(height: 10),

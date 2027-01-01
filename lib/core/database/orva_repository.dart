@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_database.dart';
 import '../domain/gamification.dart';
+import '../domain/hobby_schedule.dart';
 import '../domain/onboarding.dart';
 import '../domain/orva_calculations.dart';
 import '../domain/profile_options.dart';
@@ -204,11 +205,39 @@ final class OrvaRepository {
     double progress = 0,
     String? parentId,
     String status = 'active',
+    String priority = 'normal',
+    String? linkSource,
+    String? linkSourceId,
+    double? linkTarget,
   }) async {
     final now = timestamp();
     final recordId = id ?? newId();
     if (title.trim().isEmpty)
       throw ArgumentError('Informe um título para a meta.');
+    if (!const {'low', 'normal', 'high'}.contains(priority)) {
+      throw ArgumentError('Prioridade inválida.');
+    }
+    if (linkSource != null &&
+        !const {
+          'habit',
+          'study',
+          'checklist',
+          'mission',
+        }.contains(linkSource)) {
+      throw ArgumentError('Fonte vinculada inválida.');
+    }
+    if (linkSource != null &&
+        (linkTarget == null || !linkTarget.isFinite || linkTarget <= 0)) {
+      throw ArgumentError('A meta da fonte vinculada deve ser maior que zero.');
+    }
+    final cleanLinkSourceId =
+        linkSource == null ||
+            linkSourceId == null ||
+            linkSourceId.trim().isEmpty
+        ? null
+        : linkSourceId.trim();
+    final cleanLinkTarget = linkSource == null ? null : linkTarget;
+    final progressMode = linkSource == null ? 'manual' : 'linked';
     if (!progress.isFinite || progress < 0 || progress > 100)
       throw ArgumentError(
         'O progresso deve ser um número finito entre 0 e 100.',
@@ -240,8 +269,8 @@ final class OrvaRepository {
     if (id == null) {
       await db.transaction(() async {
         await execute(
-          '''INSERT INTO goals(id,title,description,period,category,start_date,deadline,metric_name,target_value,unit,progress_value,progress_mode,parent_id,status,created_at,updated_at)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,'manual',?,?,?,?)''',
+          '''INSERT INTO goals(id,title,description,period,category,start_date,deadline,metric_name,target_value,unit,progress_value,progress_mode,link_source,link_source_id,link_target,priority,parent_id,status,created_at,updated_at)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
           [
             recordId,
             title.trim(),
@@ -254,6 +283,11 @@ final class OrvaRepository {
             targetValue,
             _nullable(unit),
             progress,
+            progressMode,
+            linkSource,
+            cleanLinkSourceId,
+            cleanLinkTarget,
+            priority,
             _nullable(parentId),
             status,
             now,
@@ -272,7 +306,7 @@ final class OrvaRepository {
           [Variable.withString(recordId)],
         );
         await execute(
-          '''UPDATE goals SET title=?,description=?,period=?,category=?,start_date=?,deadline=?,metric_name=?,target_value=?,unit=?,progress_value=?,parent_id=?,status=?,updated_at=? WHERE id=?''',
+          '''UPDATE goals SET title=?,description=?,period=?,category=?,start_date=?,deadline=?,metric_name=?,target_value=?,unit=?,progress_value=?,progress_mode=?,link_source=?,link_source_id=?,link_target=?,priority=?,parent_id=?,status=?,updated_at=? WHERE id=?''',
           [
             title.trim(),
             description.trim(),
@@ -284,6 +318,11 @@ final class OrvaRepository {
             targetValue,
             _nullable(unit),
             progress,
+            progressMode,
+            linkSource,
+            cleanLinkSourceId,
+            cleanLinkTarget,
+            priority,
             _nullable(parentId),
             status,
             now,
@@ -1069,50 +1108,299 @@ final class OrvaRepository {
     'SELECT * FROM hobbies ${includeArchived ? '' : 'WHERE is_active=1'} ORDER BY name COLLATE NOCASE',
   );
 
-  Future<void> saveHobby({
+  /// Saves a hobby. When [dailyMinutes] is informed, the same transaction
+  /// writes one weekday routine block per day linked through `hobby_id`, so the
+  /// routine stays the single source of planned time. With [autoSchedule] the
+  /// slot is the first free gap in the week (and per-day fallback); otherwise
+  /// [preferredStartMinute] places the block at the chosen time.
+  Future<String?> saveHobby({
     String? id,
     required String name,
     String description = '',
     String? category,
     int? weeklyTargetMinutes,
+    int? dailyMinutes,
+    int? preferredStartMinute,
+    bool autoSchedule = false,
   }) async {
-    if (name.trim().isEmpty) throw ArgumentError('Informe o nome do hobby.');
-    if (weeklyTargetMinutes != null && weeklyTargetMinutes < 0)
+    final cleanName = name.trim();
+    if (cleanName.isEmpty) throw ArgumentError('Informe o nome do hobby.');
+    if (weeklyTargetMinutes != null && weeklyTargetMinutes < 0) {
       throw ArgumentError('A meta de tempo não pode ser negativa.');
-    final now = timestamp();
-    if (id == null) {
-      await execute(
-        'INSERT INTO hobbies(id,name,description,category,weekly_target_minutes,is_active,created_at,updated_at) VALUES(?,?,?,?,?,1,?,?)',
-        [
-          newId(),
-          name.trim(),
-          description.trim(),
-          _nullable(category),
-          weeklyTargetMinutes,
-          now,
-          now,
-        ],
-      );
-    } else {
-      await execute(
-        'UPDATE hobbies SET name=?,description=?,category=?,weekly_target_minutes=?,updated_at=? WHERE id=?',
-        [
-          name.trim(),
-          description.trim(),
-          _nullable(category),
-          weeklyTargetMinutes,
-          now,
-          id,
-        ],
-      );
     }
+    if (dailyMinutes != null && (dailyMinutes <= 0 || dailyMinutes > 1440)) {
+      throw ArgumentError('O tempo por dia deve ficar entre 1 e 1440 minutos.');
+    }
+    if (preferredStartMinute != null &&
+        (preferredStartMinute < 0 || preferredStartMinute >= 1440)) {
+      throw ArgumentError('O horário escolhido é inválido.');
+    }
+    if (dailyMinutes != null &&
+        preferredStartMinute != null &&
+        preferredStartMinute + dailyMinutes > 1440) {
+      throw ArgumentError('O bloco do hobby precisa terminar no mesmo dia.');
+    }
+    final now = timestamp();
+    final hobbyId = id ?? newId();
+    await db.transaction(() async {
+      if (id == null) {
+        await execute(
+          'INSERT INTO hobbies(id,name,description,category,weekly_target_minutes,is_active,created_at,updated_at) VALUES(?,?,?,?,?,1,?,?)',
+          [
+            hobbyId,
+            cleanName,
+            description.trim(),
+            _nullable(category),
+            weeklyTargetMinutes,
+            now,
+            now,
+          ],
+        );
+      } else {
+        await execute(
+          'UPDATE hobbies SET name=?,description=?,category=?,weekly_target_minutes=?,updated_at=? WHERE id=?',
+          [
+            cleanName,
+            description.trim(),
+            _nullable(category),
+            weeklyTargetMinutes,
+            now,
+            id,
+          ],
+        );
+      }
+      if (dailyMinutes != null) {
+        await _scheduleHobbyBlocks(
+          hobbyId: hobbyId,
+          title: cleanName,
+          category: category?.trim() ?? '',
+          dailyMinutes: dailyMinutes,
+          preferredStartMinute: preferredStartMinute,
+          autoSchedule: autoSchedule,
+        );
+      }
+    });
     await _rememberCategory(category, 'hobbies');
+    return hobbyId;
   }
 
-  Future<void> archiveHobby(String id) => execute(
-    'UPDATE hobbies SET is_active=0, updated_at=? WHERE id=?',
-    [timestamp(), id],
-  );
+  Future<List<Map<String, Object?>>> getHobbyRoutineBlocks(String hobbyId) =>
+      rows(
+        '''SELECT * FROM routine_blocks WHERE hobby_id=?
+           ORDER BY weekday, start_minute, id''',
+        [Variable.withString(hobbyId)],
+      );
+
+  Future<void> clearHobbySchedule(String hobbyId) =>
+      execute('DELETE FROM routine_blocks WHERE hobby_id=?', [hobbyId]);
+
+  Future<void> _scheduleHobbyBlocks({
+    required String hobbyId,
+    required String title,
+    required String category,
+    required int dailyMinutes,
+    required int? preferredStartMinute,
+    required bool autoSchedule,
+  }) async {
+    final others = await rows(
+      '''SELECT weekday, start_minute, end_minute FROM routine_blocks
+         WHERE block_kind='weekday' AND (hobby_id IS NULL OR hobby_id<>?)''',
+      [Variable.withString(hobbyId)],
+    );
+    final existing = await rows(
+      '''SELECT id, weekday FROM routine_blocks
+         WHERE hobby_id=? AND block_kind='weekday'
+         ORDER BY weekday, start_minute, id''',
+      [Variable.withString(hobbyId)],
+    );
+    final busyByDay = <int, List<MinuteRange>>{};
+    void addBusy(int day, int start, int end) {
+      if (day < 1 || day > 7 || start < 0 || end > 1440 || end <= start) {
+        return;
+      }
+      busyByDay
+          .putIfAbsent(day, () => <MinuteRange>[])
+          .add(MinuteRange(start, end));
+    }
+
+    for (final row in others) {
+      final day = (row['weekday'] as num?)?.toInt();
+      if (day == null) continue;
+      addBusy(
+        day,
+        (row['start_minute'] as num).toInt(),
+        (row['end_minute'] as num).toInt(),
+      );
+    }
+
+    // Date-specific blocks are planned time on that local date, so their
+    // weekday and interval must also stay free for an automatic daily slot.
+    // Past dates are ignored: they cannot occupy future time.
+    final todayKey = dateKey(DateTime.now());
+    final datedBlocks = await rows(
+      '''SELECT start_minute, end_minute, specific_date FROM routine_blocks
+         WHERE block_kind='date' AND specific_date IS NOT NULL
+           AND specific_date>=? AND (hobby_id IS NULL OR hobby_id<>?)''',
+      [Variable.withString(todayKey), Variable.withString(hobbyId)],
+    );
+    for (final row in datedBlocks) {
+      final date = DateTime.tryParse(
+        (row['specific_date'] as String?)?.trim() ?? '',
+      );
+      if (date == null) continue;
+      if (dateKey(date).compareTo(todayKey) < 0) continue;
+      addBusy(
+        date.weekday,
+        (row['start_minute'] as num).toInt(),
+        (row['end_minute'] as num).toInt(),
+      );
+    }
+
+    // Active obligation rules occupy time on their weekdays. Overnight
+    // obligations are split at midnight so both the start day and the next
+    // day reserve the occupied minutes.
+    final rules = await rows('''
+      SELECT start_minute, end_minute, recurrence, weekdays_json,
+             start_date, end_date
+      FROM obligation_rules WHERE is_active=1
+    ''');
+    for (final rule in rules) {
+      final start = (rule['start_minute'] as num?)?.toInt();
+      final end = (rule['end_minute'] as num?)?.toInt();
+      if (start == null || end == null || start == end) continue;
+      final endDate = (rule['end_date'] as String?)?.trim() ?? '';
+      if (endDate.isNotEmpty && endDate.compareTo(todayKey) < 0) continue;
+      final recurrence = rule['recurrence'] as String? ?? '';
+      final days = <int>{};
+      if (recurrence == 'daily') {
+        days.addAll(const {1, 2, 3, 4, 5, 6, 7});
+      } else if (recurrence == 'weekly' || recurrence == 'custom') {
+        try {
+          final decoded = jsonDecode(rule['weekdays_json'] as String? ?? '[]');
+          if (decoded is List) {
+            days.addAll(
+              decoded
+                  .whereType<num>()
+                  .map((value) => value.toInt())
+                  .where((value) => value >= 1 && value <= 7),
+            );
+          }
+        } catch (_) {
+          // A malformed weekday list must not block automatic scheduling.
+          continue;
+        }
+      } else if (recurrence == 'once') {
+        final startDate = (rule['start_date'] as String?)?.trim() ?? '';
+        if (startDate.compareTo(todayKey) < 0) continue;
+        final parsed = DateTime.tryParse(startDate);
+        if (parsed != null) days.add(parsed.weekday);
+      }
+      if (days.isEmpty) continue;
+      for (final day in days) {
+        if (end > start) {
+          addBusy(day, start, end);
+        } else {
+          addBusy(day, start, 1440);
+          addBusy(day == 7 ? 1 : day + 1, 0, end);
+        }
+      }
+    }
+
+    // Explicit date overrides add occupied time on their own weekday.
+    final overrides = await rows(
+      '''
+      SELECT e.occurrence_date, e.override_start_minute, e.override_end_minute
+      FROM obligation_exceptions e
+      JOIN obligation_rules r ON r.id=e.rule_id
+      WHERE e.action='override' AND r.is_active=1 AND e.occurrence_date>=?
+    ''',
+      [Variable.withString(todayKey)],
+    );
+    for (final row in overrides) {
+      final date = DateTime.tryParse(
+        (row['occurrence_date'] as String?)?.trim() ?? '',
+      );
+      final start = (row['override_start_minute'] as num?)?.toInt();
+      final end = (row['override_end_minute'] as num?)?.toInt();
+      if (date == null || start == null || end == null || start == end) {
+        continue;
+      }
+      if (end > start) {
+        addBusy(date.weekday, start, end);
+      } else {
+        addBusy(date.weekday, start, 1440);
+        addBusy(date.weekday == 7 ? 1 : date.weekday + 1, 0, end);
+      }
+    }
+
+    int? commonStart;
+    if (preferredStartMinute == null && autoSchedule) {
+      final allBusy = [for (final ranges in busyByDay.values) ...ranges];
+      commonStart = findDailyHobbySlot(
+        busyEveryDay: allBusy,
+        durationMinutes: dailyMinutes,
+      );
+    }
+    final existingByDay = <int, List<String>>{};
+    for (final row in existing) {
+      final day = (row['weekday'] as num?)?.toInt();
+      if (day == null) continue;
+      existingByDay.putIfAbsent(day, () => <String>[]).add(row['id'] as String);
+    }
+    final now = timestamp();
+    final cleanCategory = category.trim().isEmpty ? 'Hobby' : category.trim();
+    for (var day = 1; day <= 7; day++) {
+      final busy = busyByDay[day] ?? const <MinuteRange>[];
+      final start =
+          preferredStartMinute ??
+          commonStart ??
+          findHobbySlot(
+            busy: busy,
+            durationMinutes: dailyMinutes,
+            windowStart: 8 * 60,
+            windowEnd: 22 * 60,
+          ) ??
+          findHobbySlot(
+            busy: busy,
+            durationMinutes: dailyMinutes,
+            windowStart: 0,
+            windowEnd: 1440,
+          );
+      final ids = existingByDay[day] ?? const <String>[];
+      if (start == null) {
+        for (final blockId in ids) {
+          await execute('DELETE FROM routine_blocks WHERE id=?', [blockId]);
+        }
+        continue;
+      }
+      final end = start + dailyMinutes;
+      if (ids.isEmpty) {
+        await execute(
+          '''INSERT INTO routine_blocks(id,title,category,start_minute,end_minute,block_kind,weekday,specific_date,template_name,goal_id,hobby_id,created_at,updated_at)
+             VALUES(?,?,?,?,?,'weekday',?,NULL,NULL,NULL,?,?,?)''',
+          [newId(), title, cleanCategory, start, end, day, hobbyId, now, now],
+        );
+      } else {
+        await execute(
+          '''UPDATE routine_blocks SET title=?,category=?,start_minute=?,end_minute=?,block_kind='weekday',weekday=?,specific_date=NULL,goal_id=NULL,hobby_id=?,updated_at=? WHERE id=?''',
+          [title, cleanCategory, start, end, day, hobbyId, now, ids.first],
+        );
+        for (final extra in ids.skip(1)) {
+          await execute('DELETE FROM routine_blocks WHERE id=?', [extra]);
+        }
+      }
+    }
+  }
+
+  Future<void> archiveHobby(String id) async {
+    await db.transaction(() async {
+      await execute('DELETE FROM routine_blocks WHERE hobby_id=?', [id]);
+      await execute('UPDATE hobbies SET is_active=0, updated_at=? WHERE id=?', [
+        timestamp(),
+        id,
+      ]);
+    });
+  }
 
   Future<void> setHobbyActive(String id, bool active) => execute(
     'UPDATE hobbies SET is_active=?, updated_at=? WHERE id=?',
@@ -1121,6 +1409,7 @@ final class OrvaRepository {
 
   Future<void> deleteHobby(String id) async {
     await db.transaction(() async {
+      await execute('DELETE FROM routine_blocks WHERE hobby_id=?', [id]);
       await execute('DELETE FROM hobby_sessions WHERE hobby_id=?', [id]);
       await execute('DELETE FROM hobbies WHERE id=?', [id]);
     });
@@ -1189,6 +1478,9 @@ final class OrvaRepository {
     final end = Variable.withString(dateKey(sunday));
     return rows(
       '''SELECT h.id, h.name, h.is_active, h.weekly_target_minutes,
+      (SELECT rb.start_minute FROM routine_blocks rb WHERE rb.hobby_id=h.id AND rb.block_kind='weekday' ORDER BY rb.start_minute LIMIT 1) AS schedule_start_minute,
+      (SELECT rb.end_minute - rb.start_minute FROM routine_blocks rb WHERE rb.hobby_id=h.id AND rb.block_kind='weekday' ORDER BY rb.start_minute LIMIT 1) AS daily_minutes,
+      (SELECT COUNT(*) FROM routine_blocks rb WHERE rb.hobby_id=h.id AND rb.block_kind='weekday') AS schedule_days,
       COALESCE(SUM(CASE WHEN hs.session_date BETWEEN ? AND ? THEN hs.duration_minutes ELSE 0 END),0) AS actual_minutes,
       COALESCE(SUM(CASE WHEN hs.session_date BETWEEN ? AND ? THEN 1 ELSE 0 END),0) AS session_count,
       MAX(CASE WHEN hs.session_date BETWEEN ? AND ? THEN hs.session_date END) AS last_session_date
@@ -1658,7 +1950,7 @@ final class OrvaRepository {
 
   // Backup format is explicit and versioned. Import callers must confirm data
   // replacement with the user before calling importBackup.
-  static const backupVersion = 8;
+  static const backupVersion = 11;
   static const _legacyBackupTablesV3 = <String>{
     'categories',
     'goals',
@@ -1718,6 +2010,12 @@ final class OrvaRepository {
     'gamification_unlocks',
     'missions',
     'mission_occurrences',
+    'shopping_items',
+    'weekly_reviews',
+    'goal_milestones',
+    'behaviors',
+    'behavior_urges',
+    'behavior_occurrences',
     'settings',
   ];
 
@@ -1738,6 +2036,20 @@ final class OrvaRepository {
 
   /// Tabelas introduzidas no backup v8 (missões e ocorrências).
   static const _missionTables = <String>['missions', 'mission_occurrences'];
+
+  /// Tabelas introduzidas no backup v9 (lista de compras).
+  static const _shoppingTables = <String>['shopping_items'];
+
+  /// Tabelas introduzidas no backup v10 (revisões semanais).
+  static const _weeklyReviewTables = <String>['weekly_reviews'];
+
+  /// Tabelas introduzidas no backup v11 (metas inteligentes e comportamentos).
+  static const _growthTables = <String>[
+    'goal_milestones',
+    'behaviors',
+    'behavior_urges',
+    'behavior_occurrences',
+  ];
 
   /// Chaves de settings nunca incluídas no backup: PIN e flags de segurança.
   /// Perfil (nome, data de nascimento, altura, gênero) É incluído, pois são
@@ -1784,6 +2096,7 @@ final class OrvaRepository {
     // Older backups are upgraded in memory, adding empty collections for the
     // newly introduced modules. Existing records are kept unchanged.
     final version = decoded['version'];
+    final originalVersion = version;
     if (version == 3 || version == 4) {
       final oldData = decoded['data'];
       final expectedKeys = version == 3
@@ -1802,6 +2115,12 @@ final class OrvaRepository {
               'gamification_unlocks',
               'missions',
               'mission_occurrences',
+              'shopping_items',
+              'weekly_reviews',
+              'goal_milestones',
+              'behaviors',
+              'behavior_urges',
+              'behavior_occurrences',
             });
       if (oldData is! Map<String, dynamic> ||
           oldData.keys.toSet().length != expectedKeys.length ||
@@ -1838,6 +2157,12 @@ final class OrvaRepository {
               'gamification_unlocks',
               'missions',
               'mission_occurrences',
+              'shopping_items',
+              'weekly_reviews',
+              'goal_milestones',
+              'behaviors',
+              'behavior_urges',
+              'behavior_occurrences',
             ]
           : const [
               'executions',
@@ -1853,6 +2178,12 @@ final class OrvaRepository {
               'gamification_unlocks',
               'missions',
               'mission_occurrences',
+              'shopping_items',
+              'weekly_reviews',
+              'goal_milestones',
+              'behaviors',
+              'behavior_urges',
+              'behavior_occurrences',
             ];
       for (final table in missingTables) {
         upgradedData[table] = <dynamic>[];
@@ -1870,6 +2201,9 @@ final class OrvaRepository {
         ..._comparisonTables,
         ..._gamificationTables,
         ..._missionTables,
+        ..._shoppingTables,
+        ..._weeklyReviewTables,
+        ..._growthTables,
       });
       if (oldData is! Map<String, dynamic> ||
           oldData.keys.toSet().length != expectedKeys.length ||
@@ -1881,6 +2215,9 @@ final class OrvaRepository {
         ..._comparisonTables,
         ..._gamificationTables,
         ..._missionTables,
+        ..._shoppingTables,
+        ..._weeklyReviewTables,
+        ..._growthTables,
       ]) {
         upgradedData[table] = <dynamic>[];
       }
@@ -1896,6 +2233,9 @@ final class OrvaRepository {
       final expectedKeys = _backupTables.toSet().difference({
         ..._gamificationTables,
         ..._missionTables,
+        ..._shoppingTables,
+        ..._weeklyReviewTables,
+        ..._growthTables,
       });
       if (oldData is! Map<String, dynamic> ||
           oldData.keys.toSet().length != expectedKeys.length ||
@@ -1903,7 +2243,13 @@ final class OrvaRepository {
         throw const FormatException('A estrutura do backup v6 é incompatível.');
       }
       final upgradedData = Map<String, dynamic>.from(oldData);
-      for (final table in [..._gamificationTables, ..._missionTables]) {
+      for (final table in [
+        ..._gamificationTables,
+        ..._missionTables,
+        ..._shoppingTables,
+        ..._weeklyReviewTables,
+        ..._growthTables,
+      ]) {
         upgradedData[table] = <dynamic>[];
       }
       decoded = <String, dynamic>{
@@ -1915,16 +2261,96 @@ final class OrvaRepository {
     if (decoded['version'] == 7) {
       // v7 predates missions: add empty mission tables.
       final oldData = decoded['data'];
-      final expectedKeys = _backupTables.toSet().difference(
-        _missionTables.toSet(),
-      );
+      final expectedKeys = _backupTables.toSet().difference({
+        ..._missionTables,
+        ..._shoppingTables,
+        ..._weeklyReviewTables,
+        ..._growthTables,
+      });
       if (oldData is! Map<String, dynamic> ||
           oldData.keys.toSet().length != expectedKeys.length ||
           !oldData.keys.toSet().containsAll(expectedKeys)) {
         throw const FormatException('A estrutura do backup v7 é incompatível.');
       }
       final upgradedData = Map<String, dynamic>.from(oldData);
-      for (final table in _missionTables) {
+      for (final table in [
+        ..._missionTables,
+        ..._shoppingTables,
+        ..._weeklyReviewTables,
+        ..._growthTables,
+      ]) {
+        upgradedData[table] = <dynamic>[];
+      }
+      decoded = <String, dynamic>{
+        ...decoded,
+        'version': backupVersion,
+        'data': upgradedData,
+      };
+    }
+    if (decoded['version'] == 8) {
+      // v8 predates the shopping list and weekly reviews: add empty tables.
+      final oldData = decoded['data'];
+      final expectedKeys = _backupTables.toSet().difference({
+        ..._shoppingTables,
+        ..._weeklyReviewTables,
+        ..._growthTables,
+      });
+      if (oldData is! Map<String, dynamic> ||
+          oldData.keys.toSet().length != expectedKeys.length ||
+          !oldData.keys.toSet().containsAll(expectedKeys)) {
+        throw const FormatException('A estrutura do backup v8 é incompatível.');
+      }
+      final upgradedData = Map<String, dynamic>.from(oldData);
+      for (final table in [
+        ..._shoppingTables,
+        ..._weeklyReviewTables,
+        ..._growthTables,
+      ]) {
+        upgradedData[table] = <dynamic>[];
+      }
+      decoded = <String, dynamic>{
+        ...decoded,
+        'version': backupVersion,
+        'data': upgradedData,
+      };
+    }
+    if (decoded['version'] == 9) {
+      // v9 predates weekly reviews: add the empty table.
+      final oldData = decoded['data'];
+      final expectedKeys = _backupTables.toSet().difference({
+        ..._weeklyReviewTables,
+        ..._growthTables,
+      });
+      if (oldData is! Map<String, dynamic> ||
+          oldData.keys.toSet().length != expectedKeys.length ||
+          !oldData.keys.toSet().containsAll(expectedKeys)) {
+        throw const FormatException('A estrutura do backup v9 é incompatível.');
+      }
+      final upgradedData = Map<String, dynamic>.from(oldData);
+      for (final table in [..._weeklyReviewTables, ..._growthTables]) {
+        upgradedData[table] = <dynamic>[];
+      }
+      decoded = <String, dynamic>{
+        ...decoded,
+        'version': backupVersion,
+        'data': upgradedData,
+      };
+    }
+    if (decoded['version'] == 10) {
+      // v10 predates goal milestones and behavior tables: add empty tables.
+      final oldData = decoded['data'];
+      final expectedKeys = _backupTables.toSet().difference(
+        _growthTables.toSet(),
+      );
+      if (oldData is! Map<String, dynamic> ||
+          oldData.keys.toSet().length != expectedKeys.length ||
+          !oldData.keys.toSet().containsAll(expectedKeys)) {
+        throw const FormatException(
+          'A estrutura do backup v10 é incompatível.',
+        );
+      }
+      final upgradedData = Map<String, dynamic>.from(oldData);
+      for (final table in _growthTables) {
         upgradedData[table] = <dynamic>[];
       }
       decoded = <String, dynamic>{
@@ -1937,6 +2363,10 @@ final class OrvaRepository {
       throw FormatException(
         'Versão de backup não suportada: ${decoded['version']}.',
       );
+    }
+    if (originalVersion is num && originalVersion < 11) {
+      // Rows from older backups predate the v11 habit/goal columns.
+      _addGrowthDefaults(decoded);
     }
     final rawData = decoded['data'];
     if (rawData is! Map<String, dynamic>)
@@ -1964,6 +2394,10 @@ final class OrvaRepository {
         'unit',
         'progress_value',
         'progress_mode',
+        'link_source',
+        'link_source_id',
+        'link_target',
+        'priority',
         'parent_id',
         'status',
         'created_at',
@@ -2269,6 +2703,10 @@ final class OrvaRepository {
         'target_value',
         'category',
         'active_days_json',
+        'habit_kind',
+        'weekly_target',
+        'start_date',
+        'is_paused',
         'is_active',
         'created_at',
         'updated_at',
@@ -2389,6 +2827,68 @@ final class OrvaRepository {
         'created_at',
         'updated_at',
       },
+      'shopping_items': {
+        'id',
+        'title',
+        'quantity',
+        'is_done',
+        'created_at',
+        'updated_at',
+      },
+      'weekly_reviews': {
+        'week_start',
+        'went_well',
+        'blocker',
+        'to_improve',
+        'created_at',
+        'updated_at',
+      },
+      'goal_milestones': {
+        'id',
+        'goal_id',
+        'title',
+        'order_index',
+        'is_done',
+        'completed_at',
+        'created_at',
+        'updated_at',
+      },
+      'behaviors': {
+        'id',
+        'name',
+        'description',
+        'behavior_type',
+        'baseline_frequency',
+        'target_frequency',
+        'start_date',
+        'motivation',
+        'replacement_strategy',
+        'status',
+        'created_at',
+        'updated_at',
+      },
+      'behavior_urges': {
+        'id',
+        'behavior_id',
+        'occurred_at',
+        'intensity',
+        'trigger_text',
+        'emotion',
+        'acted',
+        'note',
+        'created_at',
+      },
+      'behavior_occurrences': {
+        'id',
+        'behavior_id',
+        'occurred_at',
+        'quantity',
+        'duration_minutes',
+        'context_text',
+        'trigger_text',
+        'note',
+        'created_at',
+      },
       'settings': {'setting_key', 'setting_value', 'updated_at'},
     };
 
@@ -2420,6 +2920,11 @@ final class OrvaRepository {
             throw const FormatException(
               'Há um personagem sem papel no backup.',
             );
+          }
+        } else if (table == 'weekly_reviews') {
+          if (item['week_start'] is! String ||
+              (item['week_start'] as String).isEmpty) {
+            throw const FormatException('Há uma revisão sem semana no backup.');
           }
         } else if (table == 'gamification_days') {
           if (item['local_date'] is! String ||
@@ -2476,6 +2981,7 @@ final class OrvaRepository {
         'journal_entries',
         'weight_entries',
         'notes',
+        'goal_milestones',
         'goals',
         'categories',
         'executions',
@@ -2491,6 +2997,11 @@ final class OrvaRepository {
         'gamification_unlocks',
         'mission_occurrences',
         'missions',
+        'shopping_items',
+        'weekly_reviews',
+        'behavior_urges',
+        'behavior_occurrences',
+        'behaviors',
       ]) {
         await execute('DELETE FROM $table');
       }
@@ -2517,6 +3028,42 @@ final class OrvaRepository {
           );
         }
       }
+    });
+  }
+
+  /// Adds v11 column defaults to habit/goal rows from older backups.
+  void _addGrowthDefaults(Map<String, dynamic> backup) {
+    final data = backup['data'];
+    if (data is! Map<String, dynamic>) return;
+    void apply(String table, Map<String, Object?> defaults) {
+      final rows = data[table];
+      if (rows is! List) return;
+      final updated = <dynamic>[];
+      for (final raw in rows) {
+        if (raw is Map) {
+          final row = Map<String, dynamic>.from(raw);
+          defaults.forEach((key, value) {
+            if (!row.containsKey(key)) row[key] = value;
+          });
+          updated.add(row);
+        } else {
+          updated.add(raw);
+        }
+      }
+      data[table] = updated;
+    }
+
+    apply('habits', {
+      'habit_kind': 'positive',
+      'weekly_target': null,
+      'start_date': null,
+      'is_paused': 0,
+    });
+    apply('goals', {
+      'link_source': null,
+      'link_source_id': null,
+      'link_target': null,
+      'priority': 'normal',
     });
   }
 

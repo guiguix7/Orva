@@ -2260,6 +2260,13 @@ class _HobbyRow extends StatelessWidget {
     final sessions = intValue(hobby['session_count']);
     final target = (hobby['weekly_target_minutes'] as num?)?.toInt();
     final hasTarget = target != null && target > 0;
+    final daily = (hobby['daily_minutes'] as num?)?.toInt();
+    final scheduleStart = (hobby['schedule_start_minute'] as num?)?.toInt();
+    final scheduleLabel = daily != null && daily > 0
+        ? (scheduleStart != null
+              ? '${formatMinutes(daily)}/dia às ${formatClock(scheduleStart)}'
+              : '${formatMinutes(daily)}/dia na rotina')
+        : null;
     final progress = hasTarget ? (actual / target).clamp(0.0, 1.0) : null;
     final sessionLabel = sessions == 0
         ? 'Nenhuma sessão registrada nesta semana'
@@ -2295,6 +2302,7 @@ class _HobbyRow extends StatelessWidget {
         Text(
           [
             sessionLabel,
+            if (scheduleLabel != null) scheduleLabel,
             if (hasTarget) 'meta semanal: ${formatMinutes(target)}',
           ].join(' · '),
           style: Theme.of(context).textTheme.bodySmall
@@ -2334,10 +2342,12 @@ class HabitConsistencyCard extends StatelessWidget {
     super.key,
     required this.report,
     required this.onOpen,
+    this.onToggle,
   });
 
   final HabitReport report;
   final VoidCallback onOpen;
+  final ValueChanged<HabitSignal>? onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -2394,7 +2404,7 @@ class HabitConsistencyCard extends StatelessWidget {
                   ),
                 ),
               for (var index = 0; index < report.signals.length; index++) ...[
-                _HabitRow(signal: report.signals[index]),
+                _HabitRow(signal: report.signals[index], onToggle: onToggle),
                 if (index < report.signals.length - 1)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 9),
@@ -2410,9 +2420,10 @@ class HabitConsistencyCard extends StatelessWidget {
 }
 
 class _HabitRow extends StatelessWidget {
-  const _HabitRow({required this.signal});
+  const _HabitRow({required this.signal, this.onToggle});
 
   final HabitSignal signal;
+  final ValueChanged<HabitSignal>? onToggle;
 
   @override
   Widget build(BuildContext context) {
@@ -2454,7 +2465,28 @@ class _HabitRow extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 10),
+        if (onToggle != null) ...[
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: signal.isTodayLogged
+                ? 'Desmarcar hábito de hoje'
+                : 'Marcar como feito hoje',
+            onPressed: signal.isTodayEligible ? () => onToggle!(signal) : null,
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            icon: Icon(
+              signal.isTodayLogged
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: 24,
+              color: signal.isTodayLogged
+                  ? OrvaColors.success
+                  : OrvaColors.primary,
+            ),
+          ),
+        ],
+        const SizedBox(width: 6),
         _WeekDots(days: signal.days),
       ],
     );

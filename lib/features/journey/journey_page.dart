@@ -68,8 +68,7 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error =
-            'Não foi possível carregar sua jornada agora. Seus registros continuam salvos neste aparelho.';
+        _error = 'Não foi possível carregar sua jornada agora. Seus registros continuam salvos neste aparelho.';
       });
     }
   }
@@ -144,9 +143,7 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
       });
       showOrvaMessage(
         context,
-        enabled
-            ? 'Lembrete opcional ativado.'
-            : 'Lembrete desativado.',
+        enabled ? 'Lembrete opcional ativado.' : 'Lembrete desativado.',
       );
     } catch (error) {
       if (!mounted) return;
@@ -183,10 +180,9 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await ref.read(repositoryProvider).setSetting(
-        'widget_show_chama',
-        enabled ? '1' : '0',
-      );
+      await ref
+          .read(repositoryProvider)
+          .setSetting('widget_show_chama', enabled ? '1' : '0');
       if (!mounted) return;
       setState(() {
         _widgetShowChama = enabled;
@@ -210,7 +206,9 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final state = await ref.read(repositoryProvider).setGamificationAppIcon(iconId);
+      final state = await ref
+          .read(repositoryProvider)
+          .setGamificationAppIcon(iconId);
       final applied = await OrvaAppIconBridge.apply(state.appIconId);
       if (!mounted) return;
       setState(() {
@@ -276,9 +274,8 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       'Mantenha pelo menos um dia ativo na semana.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: OrvaColors.error,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: OrvaColors.error),
                     ),
                   ),
                 const SizedBox(height: 10),
@@ -296,9 +293,7 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
     );
     if (result == null || !mounted) return;
     await _run(
-      () => ref
-          .read(repositoryProvider)
-          .setGamificationActiveWeekdays(result),
+      () => ref.read(repositoryProvider).setGamificationActiveWeekdays(result),
       message: 'Dias ativos atualizados.',
     );
   }
@@ -459,9 +454,7 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
                 paused
                     ? Icons.pause_circle_outline_rounded
                     : Icons.local_fire_department_rounded,
-                color: paused
-                    ? OrvaColors.information
-                    : OrvaColors.terracotta,
+                color: paused ? OrvaColors.information : OrvaColors.terracotta,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -566,9 +559,8 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
           children: [
             Text(
               _weekdayShort[date.weekday - 1],
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 10,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontSize: 10),
             ),
             const SizedBox(height: 4),
             Container(
@@ -590,9 +582,8 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
               short,
               maxLines: 1,
               overflow: TextOverflow.clip,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(fontSize: 9),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(fontSize: 9),
             ),
           ],
         ),
@@ -639,9 +630,8 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
                   onPressed: _busy
                       ? null
                       : () => _run(
-                          () => ref
-                              .read(repositoryProvider)
-                              .useRecoveryShield(),
+                          () =>
+                              ref.read(repositoryProvider).useRecoveryShield(),
                           message: 'Escudo usado. Sua chama continua.',
                         ),
                   icon: const Icon(Icons.shield_rounded, size: 18),
@@ -651,9 +641,7 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
                 onPressed: _busy
                     ? null
                     : () => _run(
-                        () => ref
-                            .read(repositoryProvider)
-                            .declineRecovery(),
+                        () => ref.read(repositoryProvider).declineRecovery(),
                         message: 'Tudo bem recomeçar. Sua maior sequência fica salva.',
                       ),
                 child: Text(state.canUseShield ? 'Recomeçar' : 'Entendi'),
@@ -673,113 +661,116 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
       child: Material(
         type: MaterialType.transparency,
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.military_tech_outlined,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      state.displayTitle,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${state.totalXp} XP no total',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 8,
-              backgroundColor: Theme.of(
-                context,
-              ).colorScheme.primary.withValues(alpha: 0.12),
-              color: Theme.of(context).colorScheme.primary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '${state.xpIntoLevel} de ${state.xpForNextLevel} XP para o nível ${state.level + 1}',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'XP é progresso dentro do Orva, não uma medida do seu valor.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 4),
-          Theme(
-            data: Theme.of(
-              context,
-            ).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: EdgeInsets.zero,
-              title: const Text('Como ganhar XP'),
-              subtitle: const Text('Fontes reais, limites e histórico'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                for (final rule in Gamification.xpRules.values)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            Gamification.sourceLabel(rule.sourceType),
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ),
-                        Text(
-                          rule.sourceType == 'mission'
-                              ? '5 a 100 XP · definido na missão'
-                              : '${rule.points} XP${rule.dailyCap == null ? ' · uma vez' : rule.dailyCap == 1 ? ' · 1/dia' : ' · até ${rule.dailyCap}/dia'}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 4),
-                Text(
-                  'Abrir o app, criar planos, editar registros, diário e dados sensíveis não dão XP. O limite diário das fontes repetíveis é ${Gamification.repeatableDailyXpCap} XP. Apagar ou desmarcar um registro gera um ajuste transparente no histórico.',
-                  style: Theme.of(context).textTheme.bodySmall,
+                Icon(
+                  Icons.military_tech_outlined,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Histórico recente',
-                    style: Theme.of(context).textTheme.titleSmall,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        state.displayTitle,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${state.totalXp} XP no total',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                   ),
                 ),
-                if (state.history.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 4),
-                    child: Text(
-                      'Nenhum XP ainda. Registre uma ação real para começar.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  )
-                else
-                  for (final entry in state.history) _historyTile(context, entry),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 8,
+                backgroundColor: Theme.of(context).colorScheme.primary
+                    .withValues(alpha: 0.12),
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${state.xpIntoLevel} de ${state.xpForNextLevel} XP para o nível ${state.level + 1}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'XP é progresso dentro do Orva, não uma medida do seu valor.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 4),
+            Theme(
+              data: Theme.of(context)
+                  .copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                title: const Text('Como ganhar XP'),
+                subtitle: const Text('Fontes reais, limites e histórico'),
+                children: [
+                  for (final rule in Gamification.xpRules.values)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              Gamification.sourceLabel(rule.sourceType),
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                          Text(
+                            rule.sourceType == 'mission'
+                                ? '5 a 100 XP · definido na missão'
+                                : '${rule.points} XP${rule.dailyCap == null
+                                      ? ' · uma vez'
+                                      : rule.dailyCap == 1
+                                      ? ' · 1/dia'
+                                      : ' · até ${rule.dailyCap}/dia'}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Abrir o app, criar planos, editar registros, diário e dados sensíveis não dão XP. O limite diário das fontes repetíveis é ${Gamification.repeatableDailyXpCap} XP. Apagar ou desmarcar um registro gera um ajuste transparente no histórico.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'Histórico recente',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ),
+                  if (state.history.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, bottom: 4),
+                      child: Text(
+                        'Nenhum XP ainda. Registre uma ação real para começar.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    )
+                  else
+                    for (final entry in state.history)
+                      _historyTile(context, entry),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -829,142 +820,143 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
       child: Material(
         type: MaterialType.transparency,
         child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Ajustes da Chama', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 4),
-          Text(
-            'A Chama precisa de uma ação real por dia ativo. A meta diária dá um bônus de XP, mas nunca é obrigatória para manter a Chama.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          Text('Meta diária', style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            children: [
-              for (var value = 1; value <= Gamification.maxDailyGoal; value++)
-                ChoiceChip(
-                  label: Text(
-                    value == 1 ? '1 ação' : '$value ações',
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Ajustes da Chama',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'A Chama precisa de uma ação real por dia ativo. A meta diária dá um bônus de XP, mas nunca é obrigatória para manter a Chama.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            Text('Meta diária', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (var value = 1; value <= Gamification.maxDailyGoal; value++)
+                  ChoiceChip(
+                    label: Text(value == 1 ? '1 ação' : '$value ações'),
+                    selected: state.dailyGoal == value,
+                    onSelected: _busy || state.dailyGoal == value
+                        ? null
+                        : (_) => _run(
+                            () => ref
+                                .read(repositoryProvider)
+                                .setGamificationDailyGoal(value),
+                            message: 'Meta diária atualizada.',
+                          ),
                   ),
-                  selected: state.dailyGoal == value,
-                  onSelected: _busy || state.dailyGoal == value
-                      ? null
-                      : (_) => _run(
-                          () => ref
-                              .read(repositoryProvider)
-                              .setGamificationDailyGoal(value),
-                          message: 'Meta diária atualizada.',
-                        ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Divider(height: 20),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.calendar_today_outlined, size: 20),
-            title: const Text('Dias ativos da semana'),
-            subtitle: Text(daysLabel),
-            trailing: TextButton(
-              onPressed: _busy ? null : _editWeekdays,
-              child: const Text('Alterar'),
+              ],
             ),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.shield_outlined, size: 20),
-            title: const Text('Escudos'),
-            subtitle: Text(
-              '${state.shieldsAvailable} de ${Gamification.maxShields} disponíveis. Você ganha 1 a cada ${Gamification.shieldEarnEvery} dias de Chama.',
-            ),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Proteger automaticamente'),
-            subtitle: const Text(
-              'Usa um escudo quando ele cobre todos os dias perdidos',
-            ),
-            value: state.autoShield,
-            onChanged: _busy
-                ? null
-                : (value) => _run(
-                    () => ref
-                        .read(repositoryProvider)
-                        .setGamificationAutoShield(value),
-                    message: value
-                        ? 'Escudos automáticos ativados.'
-                        : 'Escudos automáticos desativados.',
-                  ),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.pause_circle_outline_rounded, size: 20),
-            title: Text(
-              paused
-                  ? 'Chama pausada até ${_shortDate(state.pausedUntil)}'
-                  : 'Pausar Chama',
-            ),
-            subtitle: const Text(
-              'Preserva a sequência por 1 a 30 dias. Dias pausados não contam como falha.',
-            ),
-            trailing: TextButton(
-              onPressed: _busy
-                  ? null
-                  : () async {
-                      if (paused) {
-                        await _run(
-                          () => ref
-                              .read(repositoryProvider)
-                              .endGamificationPause(),
-                          message: 'Chama retomada.',
-                        );
-                      } else {
-                        await _startPause();
-                      }
-                    },
-              child: Text(paused ? 'Retomar' : 'Pausar'),
-            ),
-          ),
-          const Divider(height: 20),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.notifications_none_rounded, size: 20),
-            title: const Text('Lembrete opcional'),
-            subtitle: Text(
-              state.reminderEnabled
-                  ? 'Um aviso gentil às ${_clockLabel(state.reminderMinute)}, sem dados do seu dia.'
-                  : 'Desligado. Um aviso gentil, sem culpa e sem dados sensíveis.',
-            ),
-            trailing: Switch(
-              value: state.reminderEnabled,
-              onChanged: _busy ? null : _toggleReminder,
-            ),
-          ),
-          if (state.reminderEnabled)
+            const SizedBox(height: 8),
+            const Divider(height: 20),
             ListTile(
               contentPadding: EdgeInsets.zero,
-              dense: true,
-              leading: const Icon(Icons.schedule_outlined, size: 20),
-              title: const Text('Horário do lembrete'),
-              subtitle: Text(_clockLabel(state.reminderMinute)),
+              leading: const Icon(Icons.calendar_today_outlined, size: 20),
+              title: const Text('Dias ativos da semana'),
+              subtitle: Text(daysLabel),
               trailing: TextButton(
-                onPressed: _busy ? null : _pickReminderTime,
+                onPressed: _busy ? null : _editWeekdays,
                 child: const Text('Alterar'),
               ),
             ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.widgets_outlined, size: 20),
-            title: const Text('Chip da Chama nos widgets'),
-            subtitle: const Text(
-              'Mostra Chama e nível no widget Orva Hoje. Nunca aparece com bloqueio ativo.',
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.shield_outlined, size: 20),
+              title: const Text('Escudos'),
+              subtitle: Text(
+                '${state.shieldsAvailable} de ${Gamification.maxShields} disponíveis. Você ganha 1 a cada ${Gamification.shieldEarnEvery} dias de Chama.',
+              ),
             ),
-            value: _widgetShowChama,
-            onChanged: _busy ? null : _toggleWidgetChip,
-          ),
-        ],
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Proteger automaticamente'),
+              subtitle: const Text(
+                'Usa um escudo quando ele cobre todos os dias perdidos',
+              ),
+              value: state.autoShield,
+              onChanged: _busy
+                  ? null
+                  : (value) => _run(
+                      () => ref
+                          .read(repositoryProvider)
+                          .setGamificationAutoShield(value),
+                      message: value
+                          ? 'Escudos automáticos ativados.'
+                          : 'Escudos automáticos desativados.',
+                    ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.pause_circle_outline_rounded, size: 20),
+              title: Text(
+                paused
+                    ? 'Chama pausada até ${_shortDate(state.pausedUntil)}'
+                    : 'Pausar Chama',
+              ),
+              subtitle: const Text(
+                'Preserva a sequência por 1 a 30 dias. Dias pausados não contam como falha.',
+              ),
+              trailing: TextButton(
+                onPressed: _busy
+                    ? null
+                    : () async {
+                        if (paused) {
+                          await _run(
+                            () => ref
+                                .read(repositoryProvider)
+                                .endGamificationPause(),
+                            message: 'Chama retomada.',
+                          );
+                        } else {
+                          await _startPause();
+                        }
+                      },
+                child: Text(paused ? 'Retomar' : 'Pausar'),
+              ),
+            ),
+            const Divider(height: 20),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.notifications_none_rounded, size: 20),
+              title: const Text('Lembrete opcional'),
+              subtitle: Text(
+                state.reminderEnabled
+                    ? 'Um aviso gentil às ${_clockLabel(state.reminderMinute)}, sem dados do seu dia.'
+                    : 'Desligado. Um aviso gentil, sem culpa e sem dados sensíveis.',
+              ),
+              trailing: Switch(
+                value: state.reminderEnabled,
+                onChanged: _busy ? null : _toggleReminder,
+              ),
+            ),
+            if (state.reminderEnabled)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: const Icon(Icons.schedule_outlined, size: 20),
+                title: const Text('Horário do lembrete'),
+                subtitle: Text(_clockLabel(state.reminderMinute)),
+                trailing: TextButton(
+                  onPressed: _busy ? null : _pickReminderTime,
+                  child: const Text('Alterar'),
+                ),
+              ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.widgets_outlined, size: 20),
+              title: const Text('Chip da Chama nos widgets'),
+              subtitle: const Text(
+                'Mostra Chama e nível no widget Orva Hoje. Nunca aparece com bloqueio ativo.',
+              ),
+              value: _widgetShowChama,
+              onChanged: _busy ? null : _toggleWidgetChip,
+            ),
+          ],
         ),
       ),
     );
@@ -1024,9 +1016,8 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
               unlocked: state.hasUnlock(item.key),
               selected: state.selectedTitleKey == item.key,
               onUse: () => _run(
-                () => ref
-                    .read(repositoryProvider)
-                    .setGamificationTitle(item.key),
+                () =>
+                    ref.read(repositoryProvider).setGamificationTitle(item.key),
                 message: 'Título atualizado.',
               ),
             ),
@@ -1066,8 +1057,7 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
             description: 'Sem enfeites extras.',
             unlocked: true,
             selected:
-                state.celebrationStyleId ==
-                Gamification.freeCelebrationStyle,
+                state.celebrationStyleId == Gamification.freeCelebrationStyle,
             onUse: () => _run(
               () => ref
                   .read(repositoryProvider)
@@ -1094,7 +1084,9 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
           _sectionLabel(context, 'Ícone do app'),
           _choiceRow(
             context,
-            title: Gamification.appIconLabels[Gamification.freeIconId] ?? 'Clássico',
+            title:
+                Gamification.appIconLabels[Gamification.freeIconId] ??
+                'Clássico',
             description: 'O ícone atual do Orva.',
             unlocked: true,
             selected: state.appIconId == Gamification.freeIconId,
@@ -1185,7 +1177,9 @@ class _JourneyPageState extends ConsumerState<JourneyPage> {
     return _choiceRow(
       context,
       title: item.label,
-      description: unlocked ? item.description : Gamification.requirementLabel(item),
+      description: unlocked
+          ? item.description
+          : Gamification.requirementLabel(item),
       unlocked: unlocked,
       selected: selected,
       onUse: onUse,

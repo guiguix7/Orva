@@ -68,10 +68,7 @@ abstract final class Gamification {
 
   /// Highest milestone already reached by the longest streak that has not yet
   /// been celebrated, or null when everything reached was seen.
-  static int? pendingStreakMilestone(
-    int longestStreak,
-    Set<int> seen,
-  ) {
+  static int? pendingStreakMilestone(int longestStreak, Set<int> seen) {
     int? pending;
     for (final milestone in streakMilestones) {
       if (milestone <= longestStreak && !seen.contains(milestone)) {
@@ -81,9 +78,7 @@ abstract final class Gamification {
     return pending;
   }
 
-  static String milestoneLabel(int days) => days == 1
-      ? '1 dia'
-      : '$days dias';
+  static String milestoneLabel(int days) => days == 1 ? '1 dia' : '$days dias';
 
   static XpRule? ruleFor(String sourceType) => xpRules[sourceType];
 
@@ -411,13 +406,8 @@ abstract final class Gamification {
     'sol': 'Ícone Sol',
   };
 
-  static bool isFreePalette(String id) => const {
-    'esmeralda',
-    'terracota',
-    'ouro',
-    'oceano',
-    'ameixa',
-  }.contains(id);
+  static bool isFreePalette(String id) =>
+      const {'esmeralda', 'terracota', 'ouro', 'oceano', 'ameixa'}.contains(id);
 
   static bool isFreeHeroStyle(String id) => id == freeHeroStyle;
 
@@ -430,7 +420,6 @@ abstract final class Gamification {
       UnlockRequirement.firstGoal => 'Conclua uma meta',
     };
   }
-
 }
 
 class XpRule {

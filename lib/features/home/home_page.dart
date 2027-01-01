@@ -662,6 +662,30 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
   }
 
+  Future<void> _toggleHabitDone(HabitSignal signal) async {
+    try {
+      await runGamificationAction(
+        context,
+        ref,
+        () async {
+          await ref
+              .read(repositoryProvider)
+              .setHabitDone(
+                habitId: signal.habit.id,
+                date: _now,
+                targetValue: signal.habit.target,
+                done: !signal.isTodayLogged,
+              );
+        },
+        today: _now,
+        before: _gamification,
+      );
+      await _load();
+    } catch (error) {
+      if (mounted) showOrvaError(context, error);
+    }
+  }
+
   String _todayHabitLabel(HabitRecord habit) {
     final index = _habits.signals.indexWhere(
       (signal) => signal.habit.id == habit.id,
@@ -891,6 +915,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         HabitConsistencyCard(
           report: _habits,
           onOpen: () => _openPage(const HabitsPage()),
+          onToggle: _toggleHabitDone,
         ),
       );
     }

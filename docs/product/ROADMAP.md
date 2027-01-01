@@ -22,7 +22,7 @@ priority.
 | P0 | Beto vs Alfredo comparisons | MVP implemented: fixed pair, configurable presentation/traits, manual check-ins and habit/study-derived evidence | Immutable closed-period snapshots and per-trait evidence history |
 | P1 | Android home-screen widgets | Nine widgets implemented over a versioned, sanitized snapshot | Complete populated-state, resize, reboot, lock-state and tap-destination QA for every widget |
 | P1 | Calendar and time blocking | Day/week/month views over routine blocks, obligations, meal plans, executions and optional Google Calendar events | Drag-and-drop move/resize, immutable history and full live OAuth/API verification |
-| P1 | Consistency and progress analytics | Home includes evidence-based daily/weekly summaries and a rolling seven-day activity chart | Metric catalogue, historical weekly/monthly trends, category distribution and period comparison |
+| P1 | Consistency and progress analytics | Home includes evidence-based daily/weekly summaries and a rolling seven-day activity chart; weekly review (schema v10) adds documented metric definitions, previous-week comparison, real distribution by category and evidence-based suggestions | Historical weekly/monthly trends beyond the weekly review, monthly reports and additional chart coverage |
 | P1 | Recurring missions/checklists | Manual and record-integrated recurring missions with occurrence history and idempotent XP awards | Reconcile older integrated periods and expand regression coverage around corrections and boundaries |
 | P2 | XP and levels | Local XP ledger, levels, Chama, rest/pause controls, shields, unlockables, badges and action feedback | Full achievements/prestige and boot-time reminder rescheduling |
 | P3 | Vice / unwanted behavior tracking | Not implemented | Keep private, non-diagnostic and user-defined |
@@ -45,7 +45,7 @@ priority.
 **Core views delivered.** Day/week/month views project existing routine, obligation, meal and execution records. Improve drag-and-drop, resize, immutable history and time-zone/date-boundary tests. Google Calendar is optional and must remain opt-in; live OAuth/API configuration still requires external verification.
 
 ### Phase 4 — Consistency and progress analytics (P1)
-**Partially delivered.** Home has a rolling seven-day activity view and daily summaries. Define each metric's numerator, denominator, window and exclusions before adding historical charts. Preserve explicit insufficient-data states.
+**Partially delivered.** Home has a rolling seven-day activity view and daily summaries. The weekly personal review now provides documented metric definitions (planned vs executed time, habits, studies, missions, checklists, active days, goals, category distribution, routine overlap), Monday-first windows with current-week cutoff, previous-week comparison with insufficient-data handling, evidence-based suggestions and a stored guided reflection (`docs/specs/WEEKLY_REVIEW.md`). Remaining: monthly reports, longer historical trend charts and wider chart coverage. Preserve explicit insufficient-data states.
 
 ### Phase 5 — Missions (P1)
 **Core domain delivered.** Manual and record-derived recurring missions, occurrence snapshots and idempotent awards exist. Close the remaining historical-period reconciliation and correction/deletion gaps without duplicating checklist or activity sources.
@@ -55,6 +55,10 @@ priority.
 
 ### Phase 7 — Future modules (P3/P4)
 Vice tracking, workouts, finance and optional Ollama remain future work. Each requires its own product scope, privacy review, data model and acceptance criteria before implementation.
+
+
+### Growth expansion phases 2–5 (schema v11)
+**Implemented in validation slice.** Habits 2.0 (type, weekly target, pause, monthly calendar), intelligent goals (priority, milestones, automatic progress from linked records), private behaviors module with separate urges/occurrences and frequency analytics, and reusable mission templates over the existing mission engine. See `docs/specs/GROWTH_SYSTEM.md` for privacy boundaries (behavior data excluded from XP/Chama/widgets/notifications/logs). Remaining: device/emulator QA and any future Home integration for templates.
 
 ## Dependencies
 

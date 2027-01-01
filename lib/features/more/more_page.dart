@@ -9,6 +9,9 @@ import '../countdowns/countdowns_page.dart';
 import '../executions/executions_page.dart';
 import '../journal/journal_page.dart';
 import '../notes/notes_page.dart';
+import '../shopping/shopping_page.dart';
+import '../review/weekly_review_page.dart';
+import '../behaviors/behaviors_page.dart';
 import '../calendar/calendar_page.dart';
 import '../studies/study_page.dart';
 import '../nutrition/nutrition_page.dart';
@@ -132,6 +135,31 @@ class MorePage extends StatelessWidget {
           subtitle: 'Pesquise e organize ideias e aprendizados.',
           tint: const Color(0xFF7A9B76),
           onTap: () => _open(context, const NotesPage()),
+        ),
+        const SizedBox(height: 10),
+        _ModuleTile(
+          icon: Icons.psychology_outlined,
+          title: 'Comportamentos',
+          subtitle: 'Comportamentos que você quer reduzir, limitar ou evitar. Privado.',
+          tint: OrvaColors.terracotta,
+          onTap: () => _open(context, const BehaviorsPage()),
+        ),
+        const SizedBox(height: 10),
+        _ModuleTile(
+          icon: Icons.summarize_outlined,
+          title: 'Revisão semanal',
+          subtitle: 'Resumo da semana, comparação e reflexão guiada.',
+          tint: OrvaColors.primary,
+          onTap: () => _open(context, const WeeklyReviewPage()),
+        ),
+        const SizedBox(height: 10),
+        _ModuleTile(
+          icon: Icons.shopping_cart_outlined,
+          title: 'Lista de compras',
+          subtitle:
+              'Itens para comprar, com quantidade e marcação do que já foi.',
+          tint: OrvaColors.mustard,
+          onTap: () => _open(context, const ShoppingPage()),
         ),
         const SizedBox(height: 10),
         _ModuleTile(

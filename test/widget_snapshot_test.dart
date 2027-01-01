@@ -187,7 +187,7 @@ void main() {
     expect(snapshot.goals.items.first.deadlineLabel, 'até 7 dez.');
     expect(snapshot.goals.items.length, 2);
 
-    expect(snapshot.habits.percent, 71);
+    expect(snapshot.habits.percent, 29);
     expect(snapshot.habits.items.single.name, 'Leitura diária');
     expect(snapshot.habits.items.single.todayLabel, 'Pendente hoje');
 

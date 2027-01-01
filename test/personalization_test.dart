@@ -20,10 +20,10 @@ void main() {
   });
 
   test('quick action preference parses valid ids and ignores garbage', () {
-    expect(
-      parseHomeQuickActions('["task","google","task","bogus"]'),
-      [HomeQuickAction.task, HomeQuickAction.google],
-    );
+    expect(parseHomeQuickActions('["task","google","task","bogus"]'), [
+      HomeQuickAction.task,
+      HomeQuickAction.google,
+    ]);
     expect(parseHomeQuickActions('not json'), defaultHomeQuickActions);
     expect(parseHomeQuickActions('[]'), defaultHomeQuickActions);
     expect(parseHomeQuickActions(null), defaultHomeQuickActions);

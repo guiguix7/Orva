@@ -22,7 +22,8 @@ class OrvaDiagnosticEvent {
   final String? stackTrace;
 
   String toExportLine() {
-    final head = '${timestamp.toIso8601String()} | ${severity.name.toUpperCase()} | $category | $module | $id';
+    final head =
+        '${timestamp.toIso8601String()} | ${severity.name.toUpperCase()} | $category | $module | $id';
     final details = message + (stackTrace == null ? '' : '\n$stackTrace');
     return '$head\n$details';
   }
@@ -66,15 +67,17 @@ class OrvaDiagnostics extends ChangeNotifier {
 
     final now = DateTime.now();
     final id = '${now.microsecondsSinceEpoch}-${++_sequence}';
-    _events.add(OrvaDiagnosticEvent(
-      id: id,
-      timestamp: now,
-      severity: severity,
-      category: sanitize(category),
-      module: sanitize(module),
-      message: sanitize(message),
-      stackTrace: stackTrace == null ? null : sanitize(stackTrace.toString()),
-    ));
+    _events.add(
+      OrvaDiagnosticEvent(
+        id: id,
+        timestamp: now,
+        severity: severity,
+        category: sanitize(category),
+        module: sanitize(module),
+        message: sanitize(message),
+        stackTrace: stackTrace == null ? null : sanitize(stackTrace.toString()),
+      ),
+    );
     if (_events.length > maxEvents) {
       _events.removeRange(0, _events.length - maxEvents);
     }
@@ -94,7 +97,8 @@ class OrvaDiagnostics extends ChangeNotifier {
       module: module,
       // Arbitrary exception text may contain diary, health, task or account data.
       // Keep the exception class and stack location, not user-controlled details.
-      message: '${error.runtimeType}: detalhes omitidos para proteger dados pessoais',
+      message:
+          '${error.runtimeType}: detalhes omitidos para proteger dados pessoais',
       stackTrace: stackTrace,
     );
   }
@@ -105,7 +109,8 @@ class OrvaDiagnostics extends ChangeNotifier {
     notifyListeners();
   }
 
-  String exportText() => events.map((event) => event.toExportLine()).join('\n\n');
+  String exportText() =>
+      events.map((event) => event.toExportLine()).join('\n\n');
 
   static String sanitize(String value) {
     // Redact Bearer values first so an "Authorization: Bearer ..." header

@@ -492,60 +492,62 @@ void main() {
       },
     );
 
-    test(
-      'backup round-trips comparison data and v5 backups upgrade',
-      () async {
-        await repository.ensureComparisonSeeded();
-        await repository.setComparisonCheckin(
-          traitId: 'tpl_leitura',
-          date: DateTime(2026, 11, 10),
-          recorded: true,
+    test('backup round-trips comparison data and v5 backups upgrade', () async {
+      await repository.ensureComparisonSeeded();
+      await repository.setComparisonCheckin(
+        traitId: 'tpl_leitura',
+        date: DateTime(2026, 11, 10),
+        recorded: true,
+      );
+      final backup = await repository.exportBackup();
+      expect(backup['version'], OrvaRepository.backupVersion);
+
+      final restored = AppDatabase.forTesting(NativeDatabase.memory());
+      final restoredRepository = OrvaRepository(restored);
+      try {
+        final decoded = jsonDecode(jsonEncode(backup)) as Map<String, dynamic>;
+        await restoredRepository.importBackup(decoded);
+        expect((await restoredRepository.getComparisonTraits()).length, 4);
+        expect(
+          (await restoredRepository.getComparisonCheckins('tpl_leitura'))
+              .length,
+          1,
         );
-        final backup = await repository.exportBackup();
-        expect(backup['version'], OrvaRepository.backupVersion);
 
-        final restored = AppDatabase.forTesting(NativeDatabase.memory());
-        final restoredRepository = OrvaRepository(restored);
-        try {
-          final decoded =
-              jsonDecode(jsonEncode(backup)) as Map<String, dynamic>;
-          await restoredRepository.importBackup(decoded);
-          expect((await restoredRepository.getComparisonTraits()).length, 4);
-          expect(
-            (await restoredRepository.getComparisonCheckins('tpl_leitura'))
-                .length,
-            1,
-          );
+        final legacyData =
+            Map<String, dynamic>.from(decoded['data'] as Map<String, dynamic>)
+              ..remove('comparison_profiles')
+              ..remove('comparison_traits')
+              ..remove('comparison_checkins')
+              ..remove('xp_ledger')
+              ..remove('gamification_days')
+              ..remove('gamification_shield_events')
+              ..remove('gamification_unlocks')
+              ..remove('missions')
+              ..remove('mission_occurrences')
+              ..remove('shopping_items')
+              ..remove('weekly_reviews')
+              ..remove('goal_milestones')
+              ..remove('behaviors')
+              ..remove('behavior_urges')
+              ..remove('behavior_occurrences');
+        final legacy = <String, dynamic>{
+          'format': 'orva_backup',
+          'version': 5,
+          'exportedAt': decoded['exportedAt'],
+          'data': legacyData,
+        };
 
-          final legacyData =
-              Map<String, dynamic>.from(decoded['data'] as Map<String, dynamic>)
-                ..remove('comparison_profiles')
-                ..remove('comparison_traits')
-                ..remove('comparison_checkins')
-                ..remove('xp_ledger')
-                ..remove('gamification_days')
-                ..remove('gamification_shield_events')
-                ..remove('gamification_unlocks')
-                ..remove('missions')
-                ..remove('mission_occurrences');
-          final legacy = <String, dynamic>{
-            'format': 'orva_backup',
-            'version': 5,
-            'exportedAt': decoded['exportedAt'],
-            'data': legacyData,
-          };
-
-          await restoredRepository.importBackup(legacy);
-          expect(await restoredRepository.getComparisonTraits(), isEmpty);
-          expect(
-            await restoredRepository.getComparisonCheckins('tpl_leitura'),
-            isEmpty,
-          );
-        } finally {
-          await restored.close();
-        }
-      },
-    );
+        await restoredRepository.importBackup(legacy);
+        expect(await restoredRepository.getComparisonTraits(), isEmpty);
+        expect(
+          await restoredRepository.getComparisonCheckins('tpl_leitura'),
+          isEmpty,
+        );
+      } finally {
+        await restored.close();
+      }
+    });
 
     test(
       'upgrading a schema v5 database keeps rows and adds comparison tables',
@@ -567,6 +569,8 @@ void main() {
           await first.customStatement('DROP TABLE xp_ledger');
           await first.customStatement('DROP TABLE mission_occurrences');
           await first.customStatement('DROP TABLE missions');
+          await first.customStatement('DROP TABLE shopping_items');
+          await first.customStatement('DROP TABLE weekly_reviews');
           await first.customStatement('PRAGMA user_version = 5');
           await first.close();
 

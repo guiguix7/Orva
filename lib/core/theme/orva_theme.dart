@@ -191,7 +191,12 @@ abstract final class OrvaColors {
 /// Usa JetBrains Mono quando os arquivos de fonte estiverem presentes (ver
 /// assets/fonts/README.md); cai graciosamente em uma fonte monoespaçada do
 /// sistema enquanto isso não acontece.
-TextStyle orvaMonoStyle({double fontSize = 16, FontWeight fontWeight = FontWeight.w600, Color? color, double? letterSpacing}) {
+TextStyle orvaMonoStyle({
+  double fontSize = 16,
+  FontWeight fontWeight = FontWeight.w600,
+  Color? color,
+  double? letterSpacing,
+}) {
   return TextStyle(
     fontFamily: 'JetBrainsMono',
     fontFamilyFallback: const ['Roboto Mono', 'Courier', 'monospace'],
@@ -238,10 +243,22 @@ ThemeData buildOrvaLightTheme() {
       filled: true,
       fillColor: OrvaColors.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.borderStrong)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.border)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: OrvaColors.primary, width: 1.5)),
-      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.error)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: OrvaColors.borderStrong),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: OrvaColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: OrvaColors.primary, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: OrvaColors.error),
+      ),
       labelStyle: const TextStyle(color: OrvaColors.secondaryText),
       hintStyle: const TextStyle(color: OrvaColors.tertiaryText),
     ),
@@ -263,13 +280,48 @@ ThemeData buildOrvaLightTheme() {
       ),
     ),
     textTheme: const TextTheme(
-      displaySmall: TextStyle(fontSize: 36, height: 1.12, fontWeight: FontWeight.w600, color: OrvaColors.text, letterSpacing: -1.2, fontFamily: 'Fraunces', fontFamilyFallback: ['Georgia', 'serif']),
-      headlineMedium: TextStyle(fontSize: 28, height: 1.2, fontWeight: FontWeight.w600, color: OrvaColors.text, letterSpacing: -0.6, fontFamily: 'Fraunces', fontFamilyFallback: ['Georgia', 'serif']),
-      titleLarge: TextStyle(fontSize: 22, height: 1.28, fontWeight: FontWeight.w600, color: OrvaColors.text, letterSpacing: -0.2),
-      titleMedium: TextStyle(fontSize: 18, height: 1.35, fontWeight: FontWeight.w600, color: OrvaColors.text),
+      displaySmall: TextStyle(
+        fontSize: 36,
+        height: 1.12,
+        fontWeight: FontWeight.w600,
+        color: OrvaColors.text,
+        letterSpacing: -1.2,
+        fontFamily: 'Fraunces',
+        fontFamilyFallback: ['Georgia', 'serif'],
+      ),
+      headlineMedium: TextStyle(
+        fontSize: 28,
+        height: 1.2,
+        fontWeight: FontWeight.w600,
+        color: OrvaColors.text,
+        letterSpacing: -0.6,
+        fontFamily: 'Fraunces',
+        fontFamilyFallback: ['Georgia', 'serif'],
+      ),
+      titleLarge: TextStyle(
+        fontSize: 22,
+        height: 1.28,
+        fontWeight: FontWeight.w600,
+        color: OrvaColors.text,
+        letterSpacing: -0.2,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 18,
+        height: 1.35,
+        fontWeight: FontWeight.w600,
+        color: OrvaColors.text,
+      ),
       bodyLarge: TextStyle(fontSize: 16, height: 1.5, color: OrvaColors.text),
-      bodyMedium: TextStyle(fontSize: 14, height: 1.45, color: OrvaColors.secondaryText),
-      bodySmall: TextStyle(fontSize: 13, height: 1.4, color: OrvaColors.secondaryText),
+      bodyMedium: TextStyle(
+        fontSize: 14,
+        height: 1.45,
+        color: OrvaColors.secondaryText,
+      ),
+      bodySmall: TextStyle(
+        fontSize: 13,
+        height: 1.4,
+        color: OrvaColors.secondaryText,
+      ),
       labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     ),
     navigationBarTheme: NavigationBarThemeData(
@@ -277,7 +329,14 @@ ThemeData buildOrvaLightTheme() {
       indicatorColor: OrvaColors.primary100,
       elevation: 0,
       height: 72,
-      labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(fontSize: 12, fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500)),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => TextStyle(
+          fontSize: 12,
+          fontWeight: states.contains(WidgetState.selected)
+              ? FontWeight.w700
+              : FontWeight.w500,
+        ),
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
@@ -289,15 +348,30 @@ ThemeData buildOrvaLightTheme() {
       surfaceTintColor: Colors.transparent,
       elevation: 12,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      titleTextStyle: const TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w700, color: OrvaColors.text, fontFamily: 'Inter', fontFamilyFallback: ['Roboto', 'sans-serif']),
-      contentTextStyle: const TextStyle(fontSize: 14, height: 1.5, color: OrvaColors.secondaryText, fontFamily: 'Inter', fontFamilyFallback: ['Roboto', 'sans-serif']),
+      titleTextStyle: const TextStyle(
+        fontSize: 19,
+        height: 1.3,
+        fontWeight: FontWeight.w700,
+        color: OrvaColors.text,
+        fontFamily: 'Inter',
+        fontFamilyFallback: ['Roboto', 'sans-serif'],
+      ),
+      contentTextStyle: const TextStyle(
+        fontSize: 14,
+        height: 1.5,
+        color: OrvaColors.secondaryText,
+        fontFamily: 'Inter',
+        fontFamilyFallback: ['Roboto', 'sans-serif'],
+      ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: OrvaColors.surface,
       modalBackgroundColor: OrvaColors.surface,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
     ),
     visualDensity: VisualDensity.standard,
   );
@@ -318,30 +392,92 @@ ThemeData buildOrvaDarkTheme() {
     fontFamilyFallback: const ['Roboto', 'sans-serif'],
     scaffoldBackgroundColor: OrvaColors.darkCanvas,
     dividerColor: OrvaColors.darkBorder,
-    appBarTheme: const AppBarTheme(backgroundColor: OrvaColors.darkCanvas, foregroundColor: OrvaColors.darkText, elevation: 0, surfaceTintColor: Colors.transparent),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: OrvaColors.darkCanvas,
+      foregroundColor: OrvaColors.darkText,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+    ),
     cardTheme: CardThemeData(
       color: OrvaColors.darkSurface,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: OrvaColors.darkBorder)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: OrvaColors.darkBorder),
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: OrvaColors.darkSurface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.darkBorder)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: OrvaColors.darkBorder)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: OrvaColors.darkPrimary, width: 1.5)),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: OrvaColors.darkBorder),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(color: OrvaColors.darkBorder),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide(color: OrvaColors.darkPrimary, width: 1.5),
+      ),
     ),
-    elevatedButtonTheme: ElevatedButtonThemeData(style: ElevatedButton.styleFrom(backgroundColor: OrvaColors.darkPrimary, foregroundColor: OrvaColors.primary900, minimumSize: const Size(48, 48), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: OrvaColors.darkPrimary,
+        foregroundColor: OrvaColors.primary900,
+        minimumSize: const Size(48, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    ),
     textTheme: const TextTheme(
-      displaySmall: TextStyle(fontSize: 36, height: 1.12, fontWeight: FontWeight.w600, color: OrvaColors.darkText, letterSpacing: -1.2, fontFamily: 'Fraunces', fontFamilyFallback: ['Georgia', 'serif']),
-      headlineMedium: TextStyle(fontSize: 28, height: 1.2, fontWeight: FontWeight.w600, color: OrvaColors.darkText, letterSpacing: -0.6, fontFamily: 'Fraunces', fontFamilyFallback: ['Georgia', 'serif']),
-      titleLarge: TextStyle(fontSize: 22, height: 1.28, fontWeight: FontWeight.w600, color: OrvaColors.darkText),
-      titleMedium: TextStyle(fontSize: 18, height: 1.35, fontWeight: FontWeight.w600, color: OrvaColors.darkText),
-      bodyLarge: TextStyle(fontSize: 16, height: 1.5, color: OrvaColors.darkText),
-      bodyMedium: TextStyle(fontSize: 14, height: 1.45, color: OrvaColors.darkSecondary),
-      bodySmall: TextStyle(fontSize: 13, height: 1.4, color: OrvaColors.darkSecondary),
+      displaySmall: TextStyle(
+        fontSize: 36,
+        height: 1.12,
+        fontWeight: FontWeight.w600,
+        color: OrvaColors.darkText,
+        letterSpacing: -1.2,
+        fontFamily: 'Fraunces',
+        fontFamilyFallback: ['Georgia', 'serif'],
+      ),
+      headlineMedium: TextStyle(
+        fontSize: 28,
+        height: 1.2,
+        fontWeight: FontWeight.w600,
+        color: OrvaColors.darkText,
+        letterSpacing: -0.6,
+        fontFamily: 'Fraunces',
+        fontFamilyFallback: ['Georgia', 'serif'],
+      ),
+      titleLarge: TextStyle(
+        fontSize: 22,
+        height: 1.28,
+        fontWeight: FontWeight.w600,
+        color: OrvaColors.darkText,
+      ),
+      titleMedium: TextStyle(
+        fontSize: 18,
+        height: 1.35,
+        fontWeight: FontWeight.w600,
+        color: OrvaColors.darkText,
+      ),
+      bodyLarge: TextStyle(
+        fontSize: 16,
+        height: 1.5,
+        color: OrvaColors.darkText,
+      ),
+      bodyMedium: TextStyle(
+        fontSize: 14,
+        height: 1.45,
+        color: OrvaColors.darkSecondary,
+      ),
+      bodySmall: TextStyle(
+        fontSize: 13,
+        height: 1.4,
+        color: OrvaColors.darkSecondary,
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: OrvaColors.darkSurface,
@@ -349,21 +485,40 @@ ThemeData buildOrvaDarkTheme() {
       elevation: 0,
       height: 72,
     ),
-    snackBarTheme: SnackBarThemeData(behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16)),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+    ),
     dialogTheme: DialogThemeData(
       backgroundColor: OrvaColors.darkSurface,
       surfaceTintColor: Colors.transparent,
       elevation: 12,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      titleTextStyle: const TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w700, color: OrvaColors.darkText, fontFamily: 'Inter', fontFamilyFallback: ['Roboto', 'sans-serif']),
-      contentTextStyle: const TextStyle(fontSize: 14, height: 1.5, color: OrvaColors.darkSecondary, fontFamily: 'Inter', fontFamilyFallback: ['Roboto', 'sans-serif']),
+      titleTextStyle: const TextStyle(
+        fontSize: 19,
+        height: 1.3,
+        fontWeight: FontWeight.w700,
+        color: OrvaColors.darkText,
+        fontFamily: 'Inter',
+        fontFamilyFallback: ['Roboto', 'sans-serif'],
+      ),
+      contentTextStyle: const TextStyle(
+        fontSize: 14,
+        height: 1.5,
+        color: OrvaColors.darkSecondary,
+        fontFamily: 'Inter',
+        fontFamilyFallback: ['Roboto', 'sans-serif'],
+      ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: OrvaColors.darkSurface,
       modalBackgroundColor: OrvaColors.darkSurface,
       surfaceTintColor: Colors.transparent,
       showDragHandle: true,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
     ),
   );
 }

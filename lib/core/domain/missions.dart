@@ -18,6 +18,21 @@ abstract final class MissionCadence {
   };
 }
 
+/// Fixed mission rewards by cadence. Mission XP is never user-defined, so the
+/// same objective always pays the same amount and the ledger stays auditable.
+abstract final class MissionRewards {
+  static const Map<String, int> fixedByCadence = {
+    MissionCadence.daily: 10,
+    MissionCadence.weekly: 25,
+    MissionCadence.monthly: 50,
+    MissionCadence.yearly: 100,
+  };
+
+  static int xpFor(String cadence) => fixedByCadence[cadence] ?? 10;
+
+  static String label(String cadence) => '${xpFor(cadence)} XP';
+}
+
 class MissionPeriod {
   const MissionPeriod({
     required this.key,
@@ -42,18 +57,15 @@ MissionPeriod missionPeriodFor(String cadence, DateTime date) {
       final start = Gamification.dateKey(DateTime(day.year, day.month, 1));
       final end = Gamification.dateKey(DateTime(day.year, day.month + 1, 0));
       return MissionPeriod(
-        key: '${day.year.toString().padLeft(4, '0')}-'
+        key:
+            '${day.year.toString().padLeft(4, '0')}-'
             '${day.month.toString().padLeft(2, '0')}',
         start: start,
         end: end,
       );
     case MissionCadence.yearly:
       final year = day.year.toString().padLeft(4, '0');
-      return MissionPeriod(
-        key: year,
-        start: '$year-01-01',
-        end: '$year-12-31',
-      );
+      return MissionPeriod(key: year, start: '$year-01-01', end: '$year-12-31');
     case MissionCadence.daily:
     default:
       final key = Gamification.dateKey(day);

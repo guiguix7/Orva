@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_info.dart';
+import '../../core/domain/app_update.dart';
+import '../../core/platform/app_updater.dart';
 import '../../core/theme/orva_theme.dart';
 import '../../core/theme/orva_tokens.dart';
 import '../../core/widgets/orva_widgets.dart';
@@ -10,14 +12,28 @@ import '../onboarding/legal_document_page.dart';
 import '../onboarding/legal_documents.dart';
 
 typedef OrvaLinkOpener = Future<bool> Function(Uri uri);
+typedef OrvaUpdateChecker = Future<AppUpdateCheckResult> Function();
+typedef OrvaUpdateInstaller = Future<void> Function(
+  AppUpdateInfo info,
+  void Function(double? progress) onProgress,
+);
 
 /// "Sobre o Orva": versão atual, notas de atualização, créditos e links.
 /// As animações de entrada respeitam a preferência "Reduzir movimento".
 class AboutPage extends StatefulWidget {
-  const AboutPage({super.key, this.linkOpener});
+  const AboutPage({
+    super.key,
+    this.linkOpener,
+    this.updateChecker,
+    this.updateInstaller,
+  });
 
   /// Injeta a abertura de links em testes; em produção usa `url_launcher`.
   final OrvaLinkOpener? linkOpener;
+
+  /// Injeta a verificação e a instalação de atualizações em testes.
+  final OrvaUpdateChecker? updateChecker;
+  final OrvaUpdateInstaller? updateInstaller;
 
   @override
   State<AboutPage> createState() => _AboutPageState();
@@ -27,6 +43,12 @@ class _AboutPageState extends State<AboutPage>
     with SingleTickerProviderStateMixin {
   late final AnimationController _entrance;
   bool _animationStarted = false;
+  bool _checkingUpdate = false;
+  bool _installingUpdate = false;
+  AppUpdateCheckResult? _updateResult;
+  double? _downloadProgress;
+  String? _installMessage;
+  final _updater = AppUpdater();
 
   @override
   void initState() {
@@ -87,6 +109,54 @@ class _AboutPageState extends State<AboutPage>
     );
   }
 
+  Future<void> _checkUpdates() async {
+    if (_checkingUpdate || _installingUpdate) return;
+    setState(() {
+      _checkingUpdate = true;
+      _updateResult = null;
+      _installMessage = null;
+      _downloadProgress = null;
+    });
+    final result = await (widget.updateChecker ?? _updater.checkForUpdate)();
+    if (!mounted) return;
+    setState(() {
+      _checkingUpdate = false;
+      _updateResult = result;
+    });
+  }
+
+  Future<void> _installUpdate(AppUpdateInfo info) async {
+    if (_installingUpdate) return;
+    setState(() {
+      _installingUpdate = true;
+      _downloadProgress = null;
+      _installMessage = null;
+    });
+    final installer = widget.updateInstaller ?? _updater.downloadAndInstall;
+    try {
+      await installer(info, (progress) {
+        if (mounted) setState(() => _downloadProgress = progress);
+      });
+      if (mounted) {
+        setState(() {
+          _installMessage =
+              'Download concluído. Confirme a instalação na tela do Android.';
+        });
+      }
+    } on AppUpdateException catch (error) {
+      if (mounted) setState(() => _installMessage = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _installMessage =
+              'Não foi possível concluir a atualização. Tente novamente.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _installingUpdate = false);
+    }
+  }
+
   Future<void> _copyLink(String label, String url) async {
     try {
       await Clipboard.setData(ClipboardData(text: url));
@@ -119,6 +189,21 @@ class _AboutPageState extends State<AboutPage>
                 index: 1,
                 child: _AutomaticUpdateCard(
                   onOpenWeb: () => _openLink(orvaWebUrl),
+                ),
+              ),
+              const SizedBox(height: 22),
+              _Reveal(
+                animation: _entrance,
+                index: 1,
+                child: _AppUpdateCard(
+                  checking: _checkingUpdate,
+                  installing: _installingUpdate,
+                  result: _updateResult,
+                  progress: _downloadProgress,
+                  message: _installMessage,
+                  onCheck: _checkUpdates,
+                  onInstall: _installUpdate,
+                  onOpenRelease: _openLink,
                 ),
               ),
               const SizedBox(height: 22),
@@ -464,6 +549,164 @@ class _AutomaticUpdateCard extends StatelessWidget {
           ),
           Text(
             'Se uma versão antiga aparecer no navegador, recarregue a página para buscar a versão nova.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppUpdateCard extends StatelessWidget {
+  const _AppUpdateCard({
+    required this.checking,
+    required this.installing,
+    required this.result,
+    required this.progress,
+    required this.message,
+    required this.onCheck,
+    required this.onInstall,
+    required this.onOpenRelease,
+  });
+
+  final bool checking;
+  final bool installing;
+  final AppUpdateCheckResult? result;
+  final double? progress;
+  final String? message;
+  final VoidCallback onCheck;
+  final void Function(AppUpdateInfo info) onInstall;
+  final Future<void> Function(String url) onOpenRelease;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = OrvaColors.primary;
+    final info = result?.info;
+    final available =
+        result?.status == AppUpdateCheckStatus.available && info != null;
+    final busy = checking || installing;
+    return OrvaSurface(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _IconBadge(icon: Icons.system_update_outlined, tint: accent),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Atualizações do Orva',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Verifica no GitHub a versão mais recente e baixa o APK '
+                      'direto no Android, sem abrir o navegador.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: busy ? null : onCheck,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: Text(
+              checking ? 'Procurando atualizações...' : 'Procurar atualizações',
+            ),
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 10),
+            Text(message!, style: Theme.of(context).textTheme.bodySmall),
+          ],
+          if (result != null && !available) ...[
+            const SizedBox(height: 10),
+            Text(
+              result!.message ??
+                  'Você já está na versão mais recente ($orvaVersionName).',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+          if (available) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Nova versão disponível: ${info.latestVersion}',
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  if (info.releaseTitle.trim().isNotEmpty &&
+                      info.releaseTitle.trim() != info.latestVersion) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      info.releaseTitle.trim(),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  if (info.releaseNotes.trim().isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      info.releaseNotes.trim(),
+                      maxLines: 6,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (installing) ...[
+              LinearProgressIndicator(value: progress),
+              const SizedBox(height: 4),
+              Text(
+                progress == null
+                    ? 'Baixando atualização...'
+                    : 'Baixando atualização: ${(progress! * 100).round()}%',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ] else ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilledButton.icon(
+                    onPressed: busy ? null : () => onInstall(info),
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: const Text('Baixar e instalar'),
+                  ),
+                  if (info.releaseUrl.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () => onOpenRelease(info.releaseUrl),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                      label: const Text('Ver no GitHub'),
+                    ),
+                ],
+              ),
+            ],
+          ],
+          const SizedBox(height: 8),
+          Text(
+            'A verificação só acontece quando você toca no botão. O arquivo '
+            'baixado fica no cache do app e o Android pede sua confirmação '
+            'antes de instalar.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

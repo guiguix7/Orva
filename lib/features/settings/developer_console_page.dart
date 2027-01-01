@@ -45,10 +45,9 @@ class _DeveloperConsolePageState extends State<DeveloperConsolePage> {
       return;
     }
     try {
-      await SharePlus.instance.share(ShareParams(
-        title: 'Diagnóstico do Orva',
-        text: text,
-      ));
+      await SharePlus.instance.share(
+        ShareParams(title: 'Diagnóstico do Orva', text: text),
+      );
     } catch (error) {
       if (mounted) showOrvaError(context, error);
     }
@@ -99,7 +98,8 @@ class _DeveloperConsolePageState extends State<DeveloperConsolePage> {
                 event.message,
                 event.timestamp.toIso8601String(),
               ].join(' ').toLowerCase();
-              return matchesSeverity && (query.isEmpty || haystack.contains(query));
+              return matchesSeverity &&
+                  (query.isEmpty || haystack.contains(query));
             }).toList();
 
             return Column(
@@ -131,16 +131,19 @@ class _DeveloperConsolePageState extends State<DeveloperConsolePage> {
                             FilterChip(
                               label: const Text('Todos'),
                               selected: _severityFilter == null,
-                              onSelected: (_) => setState(() => _severityFilter = null),
+                              onSelected: (_) =>
+                                  setState(() => _severityFilter = null),
                             ),
                             const SizedBox(width: 8),
-                            for (final severity in DiagnosticSeverity.values) ...[
+                            for (final severity
+                                in DiagnosticSeverity.values) ...[
                               FilterChip(
                                 label: Text(severity.name.toUpperCase()),
                                 selected: _severityFilter == severity,
                                 onSelected: (_) => setState(() {
-                                  _severityFilter =
-                                      _severityFilter == severity ? null : severity;
+                                  _severityFilter = _severityFilter == severity
+                                      ? null
+                                      : severity;
                                 }),
                               ),
                               const SizedBox(width: 8),
@@ -175,8 +178,15 @@ class _DeveloperConsolePageState extends State<DeveloperConsolePage> {
                             return OrvaSurface(
                               padding: EdgeInsets.zero,
                               child: ExpansionTile(
-                                tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                                leading: Icon(Icons.circle, color: color, size: 12),
+                                tilePadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 4,
+                                ),
+                                leading: Icon(
+                                  Icons.circle,
+                                  color: color,
+                                  size: 12,
+                                ),
                                 title: Text(
                                   '${event.severity.name.toUpperCase()} · ${event.category}',
                                   maxLines: 2,
@@ -186,11 +196,14 @@ class _DeveloperConsolePageState extends State<DeveloperConsolePage> {
                                 subtitle: Padding(
                                   padding: const EdgeInsets.only(top: 5),
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         '${event.timestamp.toLocal().toIso8601String().replaceFirst('T', ' ')} · ${event.module}',
-                                        style: Theme.of(context).textTheme.bodySmall,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
@@ -201,7 +214,12 @@ class _DeveloperConsolePageState extends State<DeveloperConsolePage> {
                                     ],
                                   ),
                                 ),
-                                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                                childrenPadding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  0,
+                                  16,
+                                  16,
+                                ),
                                 children: [
                                   Align(
                                     alignment: Alignment.centerLeft,

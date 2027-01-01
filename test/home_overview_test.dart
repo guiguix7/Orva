@@ -173,11 +173,12 @@ void main() {
       );
       final signal = report.signals.single;
       expect(signal.eligibleDays, 3);
-      expect(signal.loggedDays, 2);
-      expect(signal.consistency, closeTo(2 / 3, 0.0001));
+      // Only the day that reached the target (24 >= 20) counts as done.
+      expect(signal.loggedDays, 1);
+      expect(signal.consistency, closeTo(1 / 3, 0.0001));
       expect(signal.todayQuantity, 0);
       expect(report.eligibleDays, 3);
-      expect(report.loggedDays, 2);
+      expect(report.loggedDays, 1);
     });
 
     test('returns null consistency when no day is eligible', () {

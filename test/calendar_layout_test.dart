@@ -83,9 +83,7 @@ void main() {
       expect(gaps.first.endMinute, 8 * 60);
       // 09:00 onward stays free: an execution is spent time, not planned time.
       expect(
-        gaps.any(
-          (gap) => gap.startMinute == 9 * 60 && gap.endMinute == 1440,
-        ),
+        gaps.any((gap) => gap.startMinute == 9 * 60 && gap.endMinute == 1440),
         isTrue,
       );
       expect(DaySummary.of(entries).free, 480 + 900);

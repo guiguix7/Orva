@@ -24,7 +24,9 @@ abstract final class OrvaReminderBridge {
   static Future<bool> requestPermission() async {
     if (!isSupported) return false;
     try {
-      return await _channel.invokeMethod<bool>('requestNotificationPermission') ??
+      return await _channel.invokeMethod<bool>(
+            'requestNotificationPermission',
+          ) ??
           false;
     } on PlatformException {
       return false;

@@ -454,6 +454,57 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('home habit button marks today as done and can undo', (
+    tester,
+  ) async {
+    await seedToday();
+    await pumpHome(
+      tester,
+      size: const Size(390, 1600),
+      theme: buildOrvaLightTheme(),
+    );
+    final mark = find.byTooltip('Marcar como feito hoje');
+    await tester.ensureVisible(mark);
+    await tester.pumpAndSettle();
+    await tester.tap(mark);
+    await tester.pumpAndSettle();
+
+    final habit = (await repository.getHabits()).single;
+    final logs = await repository.getHabitLogs(
+      habit['id'] as String,
+      from: DateTime.now(),
+      to: DateTime.now(),
+    );
+    expect(logs.single['quantity'], 20);
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Desmarcar hábito de hoje'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Desmarcar hábito de hoje'));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    expect(
+      await repository.getHabitLogs(
+        habit['id'] as String,
+        from: DateTime.now(),
+        to: DateTime.now(),
+      ),
+      isEmpty,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('large text and long hobby names do not overflow', (
     tester,
   ) async {

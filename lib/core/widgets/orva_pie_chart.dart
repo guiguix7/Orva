@@ -3,7 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 class OrvaPieSlice {
-  const OrvaPieSlice({required this.label, required this.value, required this.color});
+  const OrvaPieSlice({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
   final String label;
   final double value;
   final Color color;
@@ -30,11 +34,16 @@ class OrvaPieChart extends StatelessWidget {
       width: size,
       height: size,
       child: CustomPaint(
-        painter: _OrvaPiePainter(slices: slices, total: total, strokeWidth: strokeWidth),
+        painter: _OrvaPiePainter(
+          slices: slices,
+          total: total,
+          strokeWidth: strokeWidth,
+        ),
         child: Center(
           child: Text(
             centerLabel ?? _format(total),
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
             textAlign: TextAlign.center,
           ),
         ),
@@ -53,7 +62,11 @@ class OrvaPieChart extends StatelessWidget {
 }
 
 class _OrvaPiePainter extends CustomPainter {
-  _OrvaPiePainter({required this.slices, required this.total, required this.strokeWidth});
+  _OrvaPiePainter({
+    required this.slices,
+    required this.total,
+    required this.strokeWidth,
+  });
 
   final List<OrvaPieSlice> slices;
   final double total;

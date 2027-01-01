@@ -47,17 +47,20 @@ The product follows a few non-negotiable principles:
 | **Google Calendar (optional)** | Connect your own Google account to show events from the primary calendar in day, week and month views and create events on a selected day. Uses the free Google Calendar API Standard Tier; no backend, subscription or billing account. |
 | **Weekly routine** | `Mais → Rotina semanal`: write weekday blocks once and they repeat every week, with templates, editing, deletion and an optional example routine from the empty state. |
 | **Checklists** | One-off lists, daily/specific-weekday recurrence and reusable templates; per-occurrence completion and history. The tab refreshes when you return to it. |
-| **Goals** | Progress history, categories, deadlines, parent goals, completion, reopening and archiving. |
-| **Habits** | Quantitative habits with custom units, active weekdays and a rolling 7-day consistency view. |
+| **Habits** | Quantitative habits with custom units, active weekdays and a rolling 7-day consistency view. Habits 2.0 adds build/reduce type, weekly target, pause and a monthly calendar history derived from real logs. |
+| **Goals** | Progress history, categories, deadlines, parent goals, completion, reopening and archiving. Intelligent goals add priority, milestones and automatic progress linked to habits, studies, checklists or missions. |
 | **Hobbies** | Weekly targets and real session records, with weekly totals on Home. |
 | **Studies** | Subjects, topics, sessions and reviews, feeding study evidence on Home. |
 | **Nutrition** | Food catalogue, planned meals and recorded consumption. |
 | **Notes & journal** | Local notes with tags and search; one journal entry per date with optional mood. |
+| **Weekly review** | `Mais → Revisão semanal`: Monday-first report from real records (planned vs executed time, habits, studies, missions, checklists, active days, goals, category distribution), previous-week comparison, evidence-based suggestions and a saved three-question reflection. |
+| **Shopping list** | Single local shopping list with optional quantity, done checkbox, delete and clear-bought action. |
 | **Alter egos** | Fixed Beto-vs-Alfredo comparison with explicit periods, weighted traits, manual check-ins and habit/study-derived evidence. |
 | **Android widgets** | Nine launcher widgets (Today, Tasks, Progress, Beto vs. Alfredo, Goals, Habits, Studies, Agenda, Routine) rendered from a sanitized, versioned snapshot. |
-| **Missions & progression** | Manual and record-integrated missions, local XP ledger, levels, Chama streaks, cosmetic unlockables and optional local reminders. |
+| **Missions & progression** | Manual and record-integrated missions, local XP ledger, levels, Chama streaks, cosmetic unlockables and optional local reminders. Includes reusable mission templates using the same mission engine. |
+| **Behaviors (private)** | `Mais → Comportamentos`: private tracking for behaviors you want to reduce, limit or avoid, with separate urges and occurrences, frequency/trigger analysis and no XP, Chama, widget or notification exposure. |
 | **Backup & lock** | Versioned JSON export/import inside a transaction, local PIN/biometric lock and sanitized diagnostics. |
-| **About Orva** | `Mais → Sobre o Orva`: current version, expandable release notes, automatic web-update explanation, GitHub repository link, web/PWA link, legal documents (Termos de Uso and Política de Privacidade) and credits (developed by Guilherme Andraz), with entrance and expand animations that respect reduce-motion settings. |
+| **About Orva** | `Mais → Sobre o Orva`: current version, expandable release notes, automatic web-update explanation, GitHub repository link, web/PWA link, legal documents (Termos de Uso and Política de Privacidade) and credits (developed by Guilherme Andraz), with entrance and expand animations that respect reduce-motion settings. On Android, `Atualizações do Orva` checks the latest GitHub release and can download the APK and open the system installer without leaving the app. |
 | **Onboarding & terms** | First launch presents a 5-step guided tour of the main areas, an optional questionnaire (display name, age, weight, gender and one of the five free accent colors) and the Terms of Use/Privacy Policy with a required acceptance checkbox before the app unlocks. Existing users without acceptance see only the terms gate, without touching their records. Legal documents can be reopened anytime from `Mais → Sobre o Orva`. |
 
 > Android launcher widgets, alternative launcher icons and local reminders are
@@ -83,8 +86,8 @@ The product follows a few non-negotiable principles:
 | Web database | Drift over SQLite compiled to WebAssembly (`web/sqlite3.wasm` and `web/drift_worker.js`), stored in the browser |
 
 No code generation is required: the Drift schema and migrations live in
-`lib/core/database/app_database.dart`, currently at schema **v8**. Backups use
-format **v8** and include in-memory compatibility upgrades for v3–v7 exports.
+`lib/core/database/app_database.dart`, currently at schema **v11**. Backups use
+format **v11** (47 tables) and include in-memory compatibility upgrades for v3–v10 exports.
 
 ## Requirements
 

@@ -4,7 +4,12 @@ import '../theme/orva_theme.dart';
 import '../logging/orva_diagnostics.dart';
 
 class OrvaPageHeader extends StatelessWidget {
-  const OrvaPageHeader({super.key, required this.title, this.subtitle, this.trailing});
+  const OrvaPageHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -17,13 +22,19 @@ class OrvaPageHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: Theme.of(context).textTheme.headlineMedium),
-              if (subtitle != null) ...[
-                const SizedBox(height: 6),
-                Text(subtitle!, style: Theme.of(context).textTheme.bodyMedium),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.headlineMedium),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    subtitle!,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ],
               ],
-            ]),
+            ),
           ),
           if (trailing != null) ...[const SizedBox(width: 12), trailing!],
         ],
@@ -33,7 +44,13 @@ class OrvaPageHeader extends StatelessWidget {
 }
 
 class OrvaSectionHeader extends StatelessWidget {
-  const OrvaSectionHeader({super.key, required this.title, this.actionLabel, this.onAction, this.trailing});
+  const OrvaSectionHeader({
+    super.key,
+    required this.title,
+    this.actionLabel,
+    this.onAction,
+    this.trailing,
+  });
   final String title;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -41,17 +58,33 @@ class OrvaSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(children: [
-      Expanded(child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
-      ?trailing,
-      if (actionLabel != null && onAction != null)
-        TextButton(onPressed: onAction, style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)), child: Text(actionLabel!)),
-    ]);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        ?trailing,
+        if (actionLabel != null && onAction != null)
+          TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: Text(actionLabel!),
+          ),
+      ],
+    );
   }
 }
 
 class OrvaSurface extends StatelessWidget {
-  const OrvaSurface({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.color, this.onTap});
+  const OrvaSurface({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.color,
+    this.onTap,
+  });
   final Widget child;
   final EdgeInsetsGeometry padding;
   final Color? color;
@@ -64,10 +97,18 @@ class OrvaSurface extends StatelessWidget {
     final decoration = BoxDecoration(
       color: color ?? (isDark ? OrvaColors.darkSurface : OrvaColors.surface),
       borderRadius: radius,
-      border: Border.all(color: isDark ? OrvaColors.darkBorder : OrvaColors.border),
+      border: Border.all(
+        color: isDark ? OrvaColors.darkBorder : OrvaColors.border,
+      ),
       boxShadow: isDark
           ? null
-          : [BoxShadow(color: Colors.black.withValues(alpha: 0.035), blurRadius: 14, offset: const Offset(0, 5))],
+          : [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.035),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
     );
     if (onTap == null) {
       return Container(padding: padding, decoration: decoration, child: child);
@@ -87,7 +128,15 @@ class OrvaSurface extends StatelessWidget {
 }
 
 class OrvaEmptyState extends StatelessWidget {
-  const OrvaEmptyState({super.key, required this.icon, required this.title, required this.message, this.actionLabel, this.onAction, this.compact = false});
+  const OrvaEmptyState({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+    this.compact = false,
+  });
   final IconData icon;
   final String title;
   final String message;
@@ -97,27 +146,54 @@ class OrvaEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = Column(mainAxisSize: MainAxisSize.min, children: [
-      Container(
-        width: compact ? 44 : 54,
-        height: compact ? 44 : 54,
-        decoration: BoxDecoration(color: OrvaColors.primary.withValues(alpha: 0.09), borderRadius: BorderRadius.circular(16)),
-        child: Icon(icon, color: OrvaColors.primary, size: compact ? 22 : 26),
-      ),
-      const SizedBox(height: 12),
-      Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
-      const SizedBox(height: 6),
-      Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
-      if (actionLabel != null && onAction != null) ...[
-        const SizedBox(height: 14),
-        OutlinedButton.icon(onPressed: onAction, icon: const Icon(Icons.add, size: 18), label: Text(actionLabel!)),
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: compact ? 44 : 54,
+          height: compact ? 44 : 54,
+          decoration: BoxDecoration(
+            color: OrvaColors.primary.withValues(alpha: 0.09),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Icon(icon, color: OrvaColors.primary, size: compact ? 22 : 26),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 6),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
+        if (actionLabel != null && onAction != null) ...[
+          const SizedBox(height: 14),
+          OutlinedButton.icon(
+            onPressed: onAction,
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(actionLabel!),
+          ),
+        ],
       ],
-    ]);
-    return Padding(padding: EdgeInsets.all(compact ? 16 : 26), child: Center(child: content));
+    );
+    return Padding(
+      padding: EdgeInsets.all(compact ? 16 : 26),
+      child: Center(child: content),
+    );
   }
 }
 
-Future<bool> confirmAction(BuildContext context, {required String title, required String message, String actionLabel = 'Confirmar', bool destructive = false}) async {
+Future<bool> confirmAction(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String actionLabel = 'Confirmar',
+  bool destructive = false,
+}) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (dialogContext) {
@@ -131,7 +207,9 @@ Future<bool> confirmAction(BuildContext context, {required String title, require
             shape: BoxShape.circle,
           ),
           child: Icon(
-            destructive ? Icons.warning_amber_rounded : Icons.help_outline_rounded,
+            destructive
+                ? Icons.warning_amber_rounded
+                : Icons.help_outline_rounded,
             color: accent,
             size: 26,
           ),
@@ -199,9 +277,15 @@ void showOrvaMessage(BuildContext context, String message) {
       backgroundColor: OrvaColors.primary900,
       content: Row(
         children: [
-          Icon(Icons.check_circle_outline_rounded, color: OrvaColors.primary300, size: 20),
+          Icon(
+            Icons.check_circle_outline_rounded,
+            color: OrvaColors.primary300,
+            size: 20,
+          ),
           const SizedBox(width: 10),
-          Expanded(child: Text(message, style: const TextStyle(color: Colors.white))),
+          Expanded(
+            child: Text(message, style: const TextStyle(color: Colors.white)),
+          ),
         ],
       ),
     ),
@@ -223,5 +307,7 @@ String formatClock(int minuteOfDay) {
 }
 
 String? stringValue(Object? value) => value?.toString();
-int intValue(Object? value, [int fallback = 0]) => value is num ? value.toInt() : fallback;
-double doubleValue(Object? value, [double fallback = 0]) => value is num ? value.toDouble() : fallback;
+int intValue(Object? value, [int fallback = 0]) =>
+    value is num ? value.toInt() : fallback;
+double doubleValue(Object? value, [double fallback = 0]) =>
+    value is num ? value.toDouble() : fallback;

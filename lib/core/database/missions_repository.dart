@@ -44,7 +44,8 @@ extension MissionsRepository on OrvaRepository {
     required String startedAt,
   }) async {
     final today = Gamification.parseDateKey(todayKey);
-    final missions = await _missionRows(this,
+    final missions = await _missionRows(
+      this,
       'SELECT * FROM missions WHERE is_archived = 0',
     );
     for (final mission in missions) {
@@ -53,7 +54,8 @@ extension MissionsRepository on OrvaRepository {
       final mode = mission['mode'] as String;
       final rawStart = mission['start_date'] as String?;
       final rawEnd = mission['end_date'] as String?;
-      final missionStart = rawStart != null && _missionDatePattern.hasMatch(rawStart)
+      final missionStart =
+          rawStart != null && _missionDatePattern.hasMatch(rawStart)
           ? rawStart
           : _missionStartKey(mission, todayKey);
       // Missions never create history before progression started.
@@ -63,15 +65,16 @@ extension MissionsRepository on OrvaRepository {
       final missionEnd = rawEnd != null && _missionDatePattern.hasMatch(rawEnd)
           ? rawEnd
           : null;
-      final lastAllowed = missionEnd != null &&
-              missionEnd.compareTo(todayKey) < 0
+      final lastAllowed =
+          missionEnd != null && missionEnd.compareTo(todayKey) < 0
           ? missionEnd
           : todayKey;
       if (effectiveStart.compareTo(todayKey) > 0 ||
           effectiveStart.compareTo(lastAllowed) > 0) {
         continue;
       }
-      final existingRows = await _missionRows(this,
+      final existingRows = await _missionRows(
+        this,
         'SELECT * FROM mission_occurrences WHERE mission_id = ?',
         [id],
       );
@@ -95,10 +98,15 @@ extension MissionsRepository on OrvaRepository {
         );
         continue;
       }
-      final periods = missionPeriodsBetween(cadence, effectiveStart, lastAllowed);
+      final periods = missionPeriodsBetween(
+        cadence,
+        effectiveStart,
+        lastAllowed,
+      );
       for (final period in periods) {
         final existing = existingByPeriod[period.key];
-        final isCurrent = period.start.compareTo(todayKey) <= 0 &&
+        final isCurrent =
+            period.start.compareTo(todayKey) <= 0 &&
             period.end.compareTo(todayKey) >= 0;
         if (existing == null) {
           // New occurrences count records from the mission start (clamped to
@@ -250,12 +258,16 @@ extension MissionsRepository on OrvaRepository {
         if (table == null) return 0;
         if (sourceType == MissionCriteria.checklist) {
           if (criteria != MissionCriteria.activeDays) return 0;
-          final result = await _missionRows(this, '''
+          final result = await _missionRows(
+            this,
+            '''
             SELECT COUNT(DISTINCT o.reference_date) AS total
             FROM checklist_occurrence_items oi
             JOIN checklist_occurrences o ON o.id = oi.occurrence_id
             WHERE oi.completed = 1 AND o.reference_date >= ? AND o.reference_date <= ?
-          ''', [start, end]);
+          ''',
+            [start, end],
+          );
           return _num(result, 'total');
         }
         if (sourceType == MissionCriteria.habit) {
@@ -263,14 +275,16 @@ extension MissionsRepository on OrvaRepository {
             // Eligible habit days require reaching the habit target, matching
             // the Chama eligibility rule; a partial log is not a full day.
             final args = <Object?>[start, end];
-            var where = 'hl.log_date >= ? AND hl.log_date <= ? '
+            var where =
+                'hl.log_date >= ? AND hl.log_date <= ? '
                 'AND hl.quantity > 0 '
                 'AND (h.target_value IS NULL OR hl.quantity >= h.target_value)';
             if (sourceId != null && sourceId.isNotEmpty) {
               where += ' AND hl.habit_id = ?';
               args.add(sourceId);
             }
-            final result = await _missionRows(this,
+            final result = await _missionRows(
+              this,
               'SELECT COUNT(DISTINCT hl.log_date) AS total '
               'FROM habit_logs hl JOIN habits h ON h.id = hl.habit_id '
               'WHERE $where',
@@ -287,13 +301,15 @@ extension MissionsRepository on OrvaRepository {
             args.add(sourceId);
           }
           if (criteria == MissionCriteria.sessions) {
-            final result = await _missionRows(this, 
+            final result = await _missionRows(
+              this,
               'SELECT COUNT(*) AS total FROM habit_logs WHERE $where',
               args,
             );
             return _num(result, 'total');
           }
-          final result = await _missionRows(this, 
+          final result = await _missionRows(
+            this,
             'SELECT COALESCE(SUM(quantity), 0) AS total FROM habit_logs WHERE $where',
             args,
           );
@@ -309,31 +325,38 @@ extension MissionsRepository on OrvaRepository {
         final where = '$dateColumn >= ? AND $dateColumn <= ?$extra';
         final args = <Object?>[start, end];
         if (criteria == MissionCriteria.sessions) {
-          final result = await _missionRows(this, 
+          final result = await _missionRows(
+            this,
             'SELECT COUNT(*) AS total FROM $table WHERE $where',
             args,
           );
           return _num(result, 'total');
         }
         if (criteria == MissionCriteria.minutes) {
-          final result = await _missionRows(this, 
+          final result = await _missionRows(
+            this,
             'SELECT COALESCE(SUM(duration_minutes), 0) AS total FROM $table WHERE $where',
             args,
           );
           return _num(result, 'total');
         }
-        final result = await _missionRows(this, 
+        final result = await _missionRows(
+          this,
           'SELECT COUNT(DISTINCT $dateColumn) AS total FROM $table WHERE $where',
           args,
         );
         return _num(result, 'total');
       case MissionCriteria.checklistItems:
-        final result = await _missionRows(this, '''
+        final result = await _missionRows(
+          this,
+          '''
           SELECT COUNT(*) AS total
           FROM checklist_occurrence_items oi
           JOIN checklist_occurrences o ON o.id = oi.occurrence_id
           WHERE oi.completed = 1 AND o.reference_date >= ? AND o.reference_date <= ?
-        ''', [start, end]);
+        ''',
+          [start, end],
+        );
         return _num(result, 'total');
       case MissionCriteria.habitQuantity:
         final args = <Object?>[start, end];
@@ -344,7 +367,8 @@ extension MissionsRepository on OrvaRepository {
           where += ' AND habit_id = ?';
           args.add(sourceId);
         }
-        final result = await _missionRows(this, 
+        final result = await _missionRows(
+          this,
           'SELECT COALESCE(SUM(quantity), 0) AS total FROM habit_logs WHERE $where',
           args,
         );
@@ -364,7 +388,8 @@ extension MissionsRepository on OrvaRepository {
     await reconcileGamification(today: today);
     final now = today ?? DateTime.now();
     final todayKey = Gamification.dateKey(now);
-    final missions = await _missionRows(this, 
+    final missions = await _missionRows(
+      this,
       'SELECT * FROM missions ORDER BY is_archived ASC, created_at DESC',
     );
     final result = <MissionBoardItem>[];
@@ -372,7 +397,8 @@ extension MissionsRepository on OrvaRepository {
       final id = mission['id'] as String;
       final cadence = mission['cadence'] as String;
       final period = missionPeriodFor(cadence, now);
-      final occurrences = await _missionRows(this, 
+      final occurrences = await _missionRows(
+        this,
         'SELECT * FROM mission_occurrences WHERE mission_id = ? AND period_key = ?',
         [id, period.key],
       );
@@ -393,7 +419,7 @@ extension MissionsRepository on OrvaRepository {
           sourceType: mission['source_type'] as String?,
           sourceId: mission['source_id'] as String?,
           threshold: (mission['threshold'] as num?)?.toDouble() ?? 1,
-          rewardXp: (mission['reward_xp'] as num?)?.toInt() ?? 20,
+          rewardXp: MissionRewards.xpFor(cadence),
           archived: (mission['is_archived'] as num?)?.toInt() == 1,
           startDate: startDate,
           endDate: endDate,
@@ -433,29 +459,27 @@ extension MissionsRepository on OrvaRepository {
     String? sourceType,
     String? sourceId,
     double threshold = 1,
-    int rewardXp = 20,
     String? startDate,
     String? endDate,
     DateTime? today,
   }) async {
     final cleanTitle = title.trim();
-    if (cleanTitle.isEmpty) throw ArgumentError('Informe um título para a missão.');
+    if (cleanTitle.isEmpty)
+      throw ArgumentError('Informe um título para a missão.');
     if (!MissionCadence.all.contains(cadence)) {
       throw ArgumentError('Cadência de missão inválida.');
     }
     if (mode != 'manual' && mode != 'integrated') {
       throw ArgumentError('Modo de missão inválido.');
     }
-    if (rewardXp < 5 || rewardXp > 100) {
-      throw ArgumentError('O XP da missão deve ficar entre 5 e 100.');
-    }
+    // Rewards are fixed by cadence and never chosen by the user.
+    final rewardXp = MissionRewards.xpFor(cadence);
     String? cleanCriteria;
     String? cleanSource;
     String? cleanSourceId;
     var cleanThreshold = threshold;
     if (mode == 'integrated') {
-      if (criteriaType == null ||
-          !MissionCriteria.all.contains(criteriaType)) {
+      if (criteriaType == null || !MissionCriteria.all.contains(criteriaType)) {
         throw ArgumentError('Escolha um critério para a missão integrada.');
       }
       final allowed = MissionCriteria.sourcesFor(criteriaType);
@@ -467,17 +491,17 @@ extension MissionsRepository on OrvaRepository {
       }
       cleanCriteria = criteriaType;
       cleanSource = sourceType;
-      cleanSourceId = sourceType == MissionCriteria.habit
-          ? sourceId
-          : null;
+      cleanSourceId = sourceType == MissionCriteria.habit ? sourceId : null;
       if (sourceType == MissionCriteria.habit &&
           (cleanSourceId == null || cleanSourceId.isEmpty)) {
         throw ArgumentError('Escolha o hábito desta missão.');
       }
       if (cleanSourceId != null) {
-        final habit = await _missionRows(this, 'SELECT id FROM habits WHERE id = ?', [
-          cleanSourceId,
-        ]);
+        final habit = await _missionRows(
+          this,
+          'SELECT id FROM habits WHERE id = ?',
+          [cleanSourceId],
+        );
         if (habit.isEmpty) throw ArgumentError('Hábito não encontrado.');
       }
     } else {
@@ -521,7 +545,11 @@ extension MissionsRepository on OrvaRepository {
         ],
       );
     } else {
-      final existing = await _missionRows(this, 'SELECT id FROM missions WHERE id = ?', [id]);
+      final existing = await _missionRows(
+        this,
+        'SELECT id FROM missions WHERE id = ?',
+        [id],
+      );
       if (existing.isEmpty) throw ArgumentError('Missão não encontrada.');
       await execute(
         '''UPDATE missions SET
@@ -573,7 +601,11 @@ extension MissionsRepository on OrvaRepository {
     await reconcileGamification(today: today);
   }
 
-  Future<void> setMissionArchived(String id, bool archived, {DateTime? today}) async {
+  Future<void> setMissionArchived(
+    String id,
+    bool archived, {
+    DateTime? today,
+  }) async {
     await execute(
       'UPDATE missions SET is_archived=?, updated_at=? WHERE id=?',
       [archived ? 1 : 0, timestamp(), id],
@@ -581,14 +613,19 @@ extension MissionsRepository on OrvaRepository {
     await reconcileGamification(today: today);
   }
 
-  Future<void> completeMissionManually(String occurrenceId, {DateTime? today}) async {
+  Future<void> completeMissionManually(
+    String occurrenceId, {
+    DateTime? today,
+  }) async {
     final now = today ?? DateTime.now();
     final todayKey = Gamification.dateKey(now);
-    final rowsFound = await _missionRows(this, 
+    final rowsFound = await _missionRows(
+      this,
       'SELECT * FROM mission_occurrences WHERE id = ?',
       [occurrenceId],
     );
-    if (rowsFound.isEmpty) throw ArgumentError('Ocorrência de missão não encontrada.');
+    if (rowsFound.isEmpty)
+      throw ArgumentError('Ocorrência de missão não encontrada.');
     final occurrence = rowsFound.first;
     if (occurrence['mode_snapshot'] != 'manual') {
       throw ArgumentError('Missões integradas usam os registros do app.');
@@ -606,14 +643,21 @@ extension MissionsRepository on OrvaRepository {
     await reconcileGamification(today: today);
   }
 
-  Future<void> reopenMissionOccurrence(String occurrenceId, {DateTime? today}) async {
-    final rowsFound = await _missionRows(this, 
+  Future<void> reopenMissionOccurrence(
+    String occurrenceId, {
+    DateTime? today,
+  }) async {
+    final rowsFound = await _missionRows(
+      this,
       'SELECT * FROM mission_occurrences WHERE id = ?',
       [occurrenceId],
     );
-    if (rowsFound.isEmpty) throw ArgumentError('Ocorrência de missão não encontrada.');
+    if (rowsFound.isEmpty)
+      throw ArgumentError('Ocorrência de missão não encontrada.');
     if (rowsFound.first['mode_snapshot'] != 'manual') {
-      throw ArgumentError('Missões integradas são recalculadas pelos registros.');
+      throw ArgumentError(
+        'Missões integradas são recalculadas pelos registros.',
+      );
     }
     await execute(
       '''UPDATE mission_occurrences

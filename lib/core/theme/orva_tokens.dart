@@ -59,7 +59,13 @@ abstract final class OrvaCategoryPalette {
 
   static String _key(String category) {
     final normalized = category.trim().toLowerCase();
-    return normalized.replaceAll('á', 'a').replaceAll('é', 'e').replaceAll('í', 'i').replaceAll('ó', 'o').replaceAll('ú', 'u').replaceAll('ç', 'c');
+    return normalized
+        .replaceAll('á', 'a')
+        .replaceAll('é', 'e')
+        .replaceAll('í', 'i')
+        .replaceAll('ó', 'o')
+        .replaceAll('ú', 'u')
+        .replaceAll('ç', 'c');
   }
 
   static Color _base(String category) {
@@ -67,11 +73,21 @@ abstract final class OrvaCategoryPalette {
     return switch (key) {
       _ when key.contains('trabalho') || key.contains('estagio') =>
         OrvaColors.information,
-      _ when key.contains('exerc') || key.contains('treino') || key.contains('academia') =>
+      _
+          when key.contains('exerc') ||
+              key.contains('treino') ||
+              key.contains('academia') =>
         OrvaColors.success,
-      _ when key.contains('estud') || key.contains('aula') || key.contains('faculdade') || key.contains('escola') =>
+      _
+          when key.contains('estud') ||
+              key.contains('aula') ||
+              key.contains('faculdade') ||
+              key.contains('escola') =>
         OrvaColors.primary,
-      _ when key.contains('lazer') || key.contains('hobby') || key.contains('descanso') =>
+      _
+          when key.contains('lazer') ||
+              key.contains('hobby') ||
+              key.contains('descanso') =>
         OrvaColors.terracotta,
       _ when key.contains('aliment') || key.contains('refei') =>
         OrvaColors.mustard,
@@ -96,16 +112,28 @@ abstract final class OrvaCategoryPalette {
   static Color onDark(String category) {
     final key = _key(category);
     return switch (key) {
-      _ when key.contains('trabalho') || key.contains('estagio') =>
-        const Color(0xFF86BCEA),
-      _ when key.contains('exerc') || key.contains('treino') || key.contains('academia') =>
+      _ when key.contains('trabalho') || key.contains('estagio') => const Color(
+        0xFF86BCEA,
+      ),
+      _
+          when key.contains('exerc') ||
+              key.contains('treino') ||
+              key.contains('academia') =>
         const Color(0xFF7ED39A),
-      _ when key.contains('estud') || key.contains('aula') || key.contains('faculdade') || key.contains('escola') =>
+      _
+          when key.contains('estud') ||
+              key.contains('aula') ||
+              key.contains('faculdade') ||
+              key.contains('escola') =>
         const Color(0xFF6FD0C4),
-      _ when key.contains('lazer') || key.contains('hobby') || key.contains('descanso') =>
+      _
+          when key.contains('lazer') ||
+              key.contains('hobby') ||
+              key.contains('descanso') =>
         const Color(0xFFEE9B7A),
-      _ when key.contains('aliment') || key.contains('refei') =>
-        const Color(0xFFF3CD74),
+      _ when key.contains('aliment') || key.contains('refei') => const Color(
+        0xFFF3CD74,
+      ),
       _ when key.contains('obriga') => const Color(0xFFBDA5DC),
       _ when key.contains('rotina') => const Color(0xFFA9CE9B),
       _ when key.contains('google') => const Color(0xFF8DC2EE),

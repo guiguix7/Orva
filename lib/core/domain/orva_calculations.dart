@@ -9,17 +9,23 @@ DateTime addCalendarMonths(DateTime date, int months) {
   return DateTime(first.year, first.month, day);
 }
 
-DateTime? suggestedGoalDeadline(String period, DateTime start) => switch (period) {
-  'daily' => DateTime(start.year, start.month, start.day),
-  'weekly' => DateTime(start.year, start.month, start.day + 7),
-  'monthly' => addCalendarMonths(start, 1),
-  'quarterly' => addCalendarMonths(start, 3),
-  'yearly' => addCalendarMonths(start, 12),
-  _ => null,
-};
+DateTime? suggestedGoalDeadline(String period, DateTime start) =>
+    switch (period) {
+      'daily' => DateTime(start.year, start.month, start.day),
+      'weekly' => DateTime(start.year, start.month, start.day + 7),
+      'monthly' => addCalendarMonths(start, 1),
+      'quarterly' => addCalendarMonths(start, 3),
+      'yearly' => addCalendarMonths(start, 12),
+      _ => null,
+    };
 
 class PlannedInterval {
-  const PlannedInterval(this.startMinute, this.endMinute, this.category, this.title);
+  const PlannedInterval(
+    this.startMinute,
+    this.endMinute,
+    this.category,
+    this.title,
+  );
   final int startMinute;
   final int endMinute;
   final String category;
@@ -29,11 +35,17 @@ class PlannedInterval {
 /// The planned occupation of a local 24-hour wall-clock day, without double
 /// counting overlapping intervals.  Does not imply time was actually spent.
 int occupiedMinutes(Iterable<PlannedInterval> intervals) {
-  final sorted = intervals
-      .map((e) => (start: e.startMinute.clamp(0, 1440).toInt(), end: e.endMinute.clamp(0, 1440).toInt()))
-      .where((e) => e.end > e.start)
-      .toList()
-    ..sort((a, b) => a.start.compareTo(b.start));
+  final sorted =
+      intervals
+          .map(
+            (e) => (
+              start: e.startMinute.clamp(0, 1440).toInt(),
+              end: e.endMinute.clamp(0, 1440).toInt(),
+            ),
+          )
+          .where((e) => e.end > e.start)
+          .toList()
+        ..sort((a, b) => a.start.compareTo(b.start));
   var total = 0;
   var end = 0;
   for (final interval in sorted) {
@@ -52,7 +64,8 @@ Map<String, int> categoryMinutes(Iterable<PlannedInterval> intervals) {
   for (var minute = 0; minute < 1440; minute++) {
     PlannedInterval? best;
     for (final block in blocks) {
-      if (block.startMinute <= minute && block.endMinute > minute &&
+      if (block.startMinute <= minute &&
+          block.endMinute > minute &&
           (best == null || block.startMinute < best.startMinute)) {
         best = block;
       }
@@ -88,7 +101,11 @@ List<({int dayOffset, int startMinute, int endMinute})> splitDailyInterval(
   return parts;
 }
 
-bool isNightTheme(DateTime localTime, {int dayStartHour = 7, int nightStartHour = 19}) {
+bool isNightTheme(
+  DateTime localTime, {
+  int dayStartHour = 7,
+  int nightStartHour = 19,
+}) {
   final minute = localTime.hour * 60 + localTime.minute;
   final dayStart = dayStartHour * 60;
   final nightStart = nightStartHour * 60;

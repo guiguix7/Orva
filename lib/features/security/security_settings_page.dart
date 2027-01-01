@@ -21,7 +21,8 @@ import '../../core/widgets/orva_widgets.dart';
 class SecuritySettingsPage extends ConsumerStatefulWidget {
   const SecuritySettingsPage({super.key});
   @override
-  ConsumerState<SecuritySettingsPage> createState() => _SecuritySettingsPageState();
+  ConsumerState<SecuritySettingsPage> createState() =>
+      _SecuritySettingsPageState();
 }
 
 class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
@@ -43,8 +44,9 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
       final lockEnabled = await repo.isLockEnabled();
       final biometricEnabled = await repo.isBiometricEnabled();
       final auth = LocalAuthentication();
-      final biometricAvailable =
-          await OrvaBiometricSupport.canAuthenticate(auth);
+      final biometricAvailable = await OrvaBiometricSupport.canAuthenticate(
+        auth,
+      );
 
       if (!mounted) return;
       setState(() {
@@ -79,7 +81,10 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
       await ref.read(repositoryProvider).setPin(pinHash: hash, pinSalt: salt);
       ref.invalidate(lockEnabledProvider);
       if (mounted) {
-        showOrvaMessage(context, 'Bloqueio ativado. Será solicitado ao abrir o Orva.');
+        showOrvaMessage(
+          context,
+          'Bloqueio ativado. Será solicitado ao abrir o Orva.',
+        );
         setState(() => _lockEnabled = true);
       }
     } catch (error) {
@@ -128,7 +133,11 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
       await ref.read(repositoryProvider).disableLock();
       ref.invalidate(lockEnabledProvider);
       ref.invalidate(biometricEnabledProvider);
-      if (mounted) setState(() { _lockEnabled = false; _biometricEnabled = false; });
+      if (mounted)
+        setState(() {
+          _lockEnabled = false;
+          _biometricEnabled = false;
+        });
     } catch (error) {
       if (mounted) showOrvaError(context, error);
     } finally {
@@ -138,7 +147,10 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
 
   Future<void> _toggleBiometric(bool value) async {
     if (value && !_biometricAvailable) {
-      showOrvaMessage(context, 'Biometria indisponível neste dispositivo. Verifique se há digital/rosto cadastrados no sistema.');
+      showOrvaMessage(
+        context,
+        'Biometria indisponível neste dispositivo. Verifique se há digital/rosto cadastrados no sistema.',
+      );
       return;
     }
     setState(() => _busy = true);
@@ -153,58 +165,80 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
     }
   }
 
-  Future<String?> _askPin({required String title, required bool confirm}) async {
+  Future<String?> _askPin({
+    required String title,
+    required bool confirm,
+  }) async {
     final controller = TextEditingController();
     final confirmController = TextEditingController();
     String? error;
     final result = await showDialog<String>(
       context: context,
-      builder: (context) => StatefulBuilder(builder: (context, setDialogState) {
-        return AlertDialog(
-          title: Text(title),
-          content: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
-              obscureText: true,
-              decoration: InputDecoration(
-                labelText: 'PIN (4 a 8 dígitos)',
-                errorText: error,
-              ),
-              autofocus: true,
-            ),
-            if (confirm) ...[
-              const SizedBox(height: 10),
-              TextField(
-                controller: confirmController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
-                obscureText: true,
-                decoration: InputDecoration(
-                  labelText: 'Confirme o PIN',
-                  errorText: error,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          return AlertDialog(
+            title: Text(title),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(8),
+                  ],
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: 'PIN (4 a 8 dígitos)',
+                    errorText: error,
+                  ),
+                  autofocus: true,
                 ),
+                if (confirm) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: confirmController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(8),
+                    ],
+                    obscureText: true,
+                    decoration: InputDecoration(
+                      labelText: 'Confirme o PIN',
+                      errorText: error,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final formatError = PinSecurity.validatePinFormat(
+                    controller.text,
+                  );
+                  if (formatError != null) {
+                    setDialogState(() => error = formatError);
+                    return;
+                  }
+                  if (confirm && controller.text != confirmController.text) {
+                    setDialogState(() => error = 'Os PINs não coincidem.');
+                    return;
+                  }
+                  Navigator.pop(context, controller.text);
+                },
+                child: const Text('Confirmar'),
               ),
             ],
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-            FilledButton(
-              onPressed: () {
-                final formatError = PinSecurity.validatePinFormat(controller.text);
-                if (formatError != null) { setDialogState(() => error = formatError); return; }
-                if (confirm && controller.text != confirmController.text) {
-                  setDialogState(() => error = 'Os PINs não coincidem.');
-                  return;
-                }
-                Navigator.pop(context, controller.text);
-              },
-              child: const Text('Confirmar'),
-            ),
-          ],
-        );
-      }),
+          );
+        },
+      ),
     );
     controller.dispose();
     confirmController.dispose();
@@ -217,37 +251,70 @@ class _SecuritySettingsPageState extends ConsumerState<SecuritySettingsPage> {
       appBar: AppBar(title: const Text('Bloqueio do app')),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.fromLTRB(20, 10, 20, 28), children: [
-              Text('Proteja o Orva com um PIN local ou biometria do aparelho. Nada disso envolve conta ou nuvem.', style: Theme.of(context).textTheme.bodyMedium),
-              const SizedBox(height: 18),
-              OrvaSurface(child: Column(children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Bloqueio com PIN'),
-                  subtitle: Text(_lockEnabled ? 'Ativado' : 'Desativado'),
-                  value: _lockEnabled,
-                  onChanged: _busy ? null : (value) => value ? _setupPin() : _disableLock(),
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+              children: [
+                Text(
+                  'Proteja o Orva com um PIN local ou biometria do aparelho. Nada disso envolve conta ou nuvem.',
+                  style: Theme.of(context).textTheme.bodyMedium,
                 ),
-                if (_lockEnabled) ...[
-                  const Divider(height: 1),
-                  ListTile(contentPadding: EdgeInsets.zero, title: const Text('Alterar PIN'), trailing: const Icon(Icons.chevron_right_rounded), onTap: _busy ? null : _changePin),
-                  const Divider(height: 1),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Também permitir biometria'),
-                    subtitle: Text(_biometricAvailable ? 'Digital ou reconhecimento facial do aparelho' : 'Indisponível neste dispositivo'),
-                    value: _biometricEnabled,
-                    onChanged: _busy ? null : _toggleBiometric,
+                const SizedBox(height: 18),
+                OrvaSurface(
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Bloqueio com PIN'),
+                        subtitle: Text(_lockEnabled ? 'Ativado' : 'Desativado'),
+                        value: _lockEnabled,
+                        onChanged: _busy
+                            ? null
+                            : (value) => value ? _setupPin() : _disableLock(),
+                      ),
+                      if (_lockEnabled) ...[
+                        const Divider(height: 1),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Alterar PIN'),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: _busy ? null : _changePin,
+                        ),
+                        const Divider(height: 1),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Também permitir biometria'),
+                          subtitle: Text(
+                            _biometricAvailable
+                                ? 'Digital ou reconhecimento facial do aparelho'
+                                : 'Indisponível neste dispositivo',
+                          ),
+                          value: _biometricEnabled,
+                          onChanged: _busy ? null : _toggleBiometric,
+                        ),
+                      ],
+                    ],
                   ),
-                ],
-              ])),
-              const SizedBox(height: 18),
-              const OrvaSurface(child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Icon(Icons.info_outline_rounded, color: OrvaColors.information),
-                SizedBox(width: 10),
-                Expanded(child: Text('O PIN é guardado apenas como um hash (não é possível recuperá-lo). Se esquecer o PIN, a única forma de recuperação neste MVP é desativar o bloqueio reinstalando o aplicativo, o que apaga os dados locais — por isso prefira algo memorável.')),
-              ])),
-            ]),
+                ),
+                const SizedBox(height: 18),
+                const OrvaSurface(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        color: OrvaColors.information,
+                      ),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'O PIN é guardado apenas como um hash (não é possível recuperá-lo). Se esquecer o PIN, a única forma de recuperação neste MVP é desativar o bloqueio reinstalando o aplicativo, o que apaga os dados locais — por isso prefira algo memorável.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

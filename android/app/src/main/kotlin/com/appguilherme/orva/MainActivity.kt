@@ -4,8 +4,12 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import com.appguilherme.orva.reminders.OrvaReminderScheduler
+import java.io.File
 import com.appguilherme.orva.widgets.OrvaWidgetStore
 import com.appguilherme.orva.widgets.WIDGET_ROUTE_EXTRA
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -86,6 +90,42 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.appguilherme.orva/updater",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "canInstallPackages" -> result.success(canInstallPackages())
+                "openInstallSettings" -> {
+                    try {
+                        val intent = Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:$packageName"),
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (error: Exception) {
+                        result.error("settings_failed", error.message, null)
+                    }
+                }
+                "cacheDirectory" -> result.success(cacheDir.absolutePath)
+                "installApk" -> {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrBlank()) {
+                        result.error("invalid_path", "Arquivo ausente.", null)
+                    } else {
+                        try {
+                            installApk(path)
+                            result.success(true)
+                        } catch (error: Exception) {
+                            result.error("install_failed", error.message, null)
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         pendingWidgetRoute = routeFromIntent(intent)
 
         widgetChannel = MethodChannel(
@@ -115,6 +155,30 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
         }
+    }
+
+    private fun canInstallPackages(): Boolean {
+        if (Build.VERSION.SDK_INT < 26) return true
+        return packageManager.canRequestPackageInstalls()
+    }
+
+    /** Opens the system package installer for a downloaded APK in app cache. */
+    private fun installApk(path: String) {
+        val file = File(path)
+        if (!file.exists() || file.length() == 0L) {
+            throw IllegalArgumentException("Arquivo de atualização inválido.")
+        }
+        val uri = FileProvider.getUriForFile(
+            this,
+            "$packageName.updates",
+            file,
+        )
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
     }
 
     private fun hasNotificationPermission(): Boolean {

@@ -21,7 +21,9 @@ void main() {
     });
   });
 
-  testWidgets('empty state displays guidance and invokes its action', (tester) async {
+  testWidgets('empty state displays guidance and invokes its action', (
+    tester,
+  ) async {
     var invoked = false;
     await tester.pumpWidget(
       MaterialApp(

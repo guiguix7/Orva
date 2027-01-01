@@ -6,88 +6,122 @@ import 'package:drift_flutter/drift_flutter.dart';
 /// generated files being present in a fresh checkout.
 final class AppDatabase extends GeneratedDatabase {
   AppDatabase()
-      : super(
-          driftDatabase(
-            name: 'orva',
-            web: DriftWebOptions(
-              sqlite3Wasm: Uri.parse('sqlite3.wasm'),
-              driftWorker: Uri.parse('drift_worker.js'),
-            ),
+    : super(
+        driftDatabase(
+          name: 'orva',
+          web: DriftWebOptions(
+            sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+            driftWorker: Uri.parse('drift_worker.js'),
           ),
-        );
+        ),
+      );
 
   /// Isolated in-memory executor for repository and migration tests.
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 11;
+
+  /// Adds a column only when it is absent. This keeps v11 upgrades safe even
+  /// when intermediate states already contain the column.
+  Future<void> _addColumnIfMissing(
+    ({String table, String column, String sql}) column,
+  ) async {
+    final info = await customSelect('PRAGMA table_info(${column.table})').get();
+    if (info.isEmpty) return;
+    final exists = info.any((row) => row.data['name'] == column.column);
+    if (!exists) await customStatement(column.sql);
+  }
 
   @override
-  Iterable<TableInfo<Table, Object>> get allTables => const <TableInfo<Table, Object>>[];
+  Iterable<TableInfo<Table, Object>> get allTables =>
+      const <TableInfo<Table, Object>>[];
 
   @override
-  Iterable<DatabaseSchemaEntity> get allSchemaEntities => const <DatabaseSchemaEntity>[];
+  Iterable<DatabaseSchemaEntity> get allSchemaEntities =>
+      const <DatabaseSchemaEntity>[];
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (_) async {
-          for (final statement in _schema) {
+    onCreate: (_) async {
+      for (final statement in _schema) {
+        await customStatement(statement);
+      }
+      for (final column in _growthAlterColumns) {
+        await _addColumnIfMissing(column);
+      }
+    },
+    onUpgrade: (_, from, to) async {
+      if (from < 2) {
+        for (final statement in _routineTemplateSchema) {
+          await customStatement(statement);
+        }
+      }
+      if (from < 3) {
+        for (final statement in _weightEntrySchema) {
+          await customStatement(statement);
+        }
+      }
+      if (from < 4) {
+        for (final schema in [
+          _studySchema,
+          _nutritionSchema,
+          _obligationSchema,
+        ]) {
+          for (final statement in schema) {
             await customStatement(statement);
           }
-        },
-        onUpgrade: (_, from, to) async {
-          if (from < 2) {
-            for (final statement in _routineTemplateSchema) {
-              await customStatement(statement);
-            }
+        }
+      }
+      if (from < 6) {
+        for (final statement in _comparisonSchema) {
+          await customStatement(statement);
+        }
+      }
+      if (from < 5) {
+        for (final schema in [
+          _executionSchema,
+          _habitSchema,
+          _countdownSchema,
+        ]) {
+          for (final statement in schema) {
+            await customStatement(statement);
           }
-          if (from < 3) {
-            for (final statement in _weightEntrySchema) {
-              await customStatement(statement);
-            }
-          }
-          if (from < 4) {
-            for (final schema in [
-              _studySchema,
-              _nutritionSchema,
-              _obligationSchema,
-            ]) {
-              for (final statement in schema) {
-                await customStatement(statement);
-              }
-            }
-          }
-          if (from < 6) {
-            for (final statement in _comparisonSchema) {
-              await customStatement(statement);
-            }
-          }
-          if (from < 5) {
-            for (final schema in [
-              _executionSchema,
-              _habitSchema,
-              _countdownSchema,
-            ]) {
-              for (final statement in schema) {
-                await customStatement(statement);
-              }
-            }
-          }
-          if (from < 7) {
-            for (final statement in _gamificationSchema) {
-              await customStatement(statement);
-            }
-          }
-          if (from < 8) {
-            for (final statement in _missionsSchema) {
-              await customStatement(statement);
-            }
-          }
-        },
-        beforeOpen: (_) async {
-          await customStatement('PRAGMA foreign_keys = ON');
-        },
-      );
+        }
+      }
+      if (from < 7) {
+        for (final statement in _gamificationSchema) {
+          await customStatement(statement);
+        }
+      }
+      if (from < 8) {
+        for (final statement in _missionsSchema) {
+          await customStatement(statement);
+        }
+      }
+      if (from < 9) {
+        for (final statement in _shoppingSchema) {
+          await customStatement(statement);
+        }
+      }
+      if (from < 10) {
+        for (final statement in _weeklyReviewSchema) {
+          await customStatement(statement);
+        }
+      }
+      if (from < 11) {
+        for (final column in _growthAlterColumns) {
+          await _addColumnIfMissing(column);
+        }
+        for (final statement in _growthSchema) {
+          await customStatement(statement);
+        }
+      }
+    },
+    beforeOpen: (_) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
 
   static const List<String> _schema = [
     '''CREATE TABLE categories (
@@ -112,6 +146,10 @@ final class AppDatabase extends GeneratedDatabase {
       unit TEXT,
       progress_value REAL NOT NULL DEFAULT 0,
       progress_mode TEXT NOT NULL DEFAULT 'manual',
+      link_source TEXT,
+      link_source_id TEXT,
+      link_target REAL,
+      priority TEXT NOT NULL DEFAULT 'normal',
       parent_id TEXT REFERENCES goals(id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED,
       status TEXT NOT NULL DEFAULT 'active',
       created_at TEXT NOT NULL,
@@ -250,6 +288,9 @@ final class AppDatabase extends GeneratedDatabase {
     ..._comparisonSchema,
     ..._gamificationSchema,
     ..._missionsSchema,
+    ..._shoppingSchema,
+    ..._weeklyReviewSchema,
+    ..._growthSchema,
   ];
 
   /// Datado histórico de peso. Cada registro é um ponto no tempo; medições
@@ -715,5 +756,140 @@ final class AppDatabase extends GeneratedDatabase {
       CHECK(completed_source IS NULL OR completed_source IN ('manual','integrated'))
     )''',
     'CREATE INDEX mission_occurrences_period_idx ON mission_occurrences(period_start, period_end)',
+  ];
+
+  /// Single shopping list (v9). Items are private notes: no logging or sharing.
+  static const List<String> _shoppingSchema = [
+    '''CREATE TABLE shopping_items (
+      id TEXT PRIMARY KEY NOT NULL,
+      title TEXT NOT NULL,
+      quantity TEXT NOT NULL DEFAULT '',
+      is_done INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      CHECK(is_done IN (0,1))
+    )''',
+    'CREATE INDEX shopping_items_done_idx ON shopping_items(is_done, created_at)',
+  ];
+
+  /// Guided weekly reflections (v10). Objective report metrics are computed
+  /// from existing source records and never stored here.
+  static const List<String> _weeklyReviewSchema = [
+    '''CREATE TABLE weekly_reviews (
+      week_start TEXT PRIMARY KEY NOT NULL,
+      went_well TEXT NOT NULL DEFAULT '',
+      blocker TEXT NOT NULL DEFAULT '',
+      to_improve TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )''',
+  ];
+
+  /// v11 growth batch: habit scheduling/type columns, goal links/priority and
+  /// milestones, plus the private behavior-change module.
+  static const List<({String table, String column, String sql})>
+  _growthAlterColumns = [
+    (
+      table: 'habits',
+      column: 'habit_kind',
+      sql: "ALTER TABLE habits ADD COLUMN habit_kind TEXT NOT NULL DEFAULT 'positive'",
+    ),
+    (
+      table: 'habits',
+      column: 'weekly_target',
+      sql: 'ALTER TABLE habits ADD COLUMN weekly_target INTEGER',
+    ),
+    (
+      table: 'habits',
+      column: 'start_date',
+      sql: 'ALTER TABLE habits ADD COLUMN start_date TEXT',
+    ),
+    (
+      table: 'habits',
+      column: 'is_paused',
+      sql: 'ALTER TABLE habits ADD COLUMN is_paused INTEGER NOT NULL DEFAULT 0',
+    ),
+    (
+      table: 'goals',
+      column: 'link_source',
+      sql: 'ALTER TABLE goals ADD COLUMN link_source TEXT',
+    ),
+    (
+      table: 'goals',
+      column: 'link_source_id',
+      sql: 'ALTER TABLE goals ADD COLUMN link_source_id TEXT',
+    ),
+    (
+      table: 'goals',
+      column: 'link_target',
+      sql: 'ALTER TABLE goals ADD COLUMN link_target REAL',
+    ),
+    (
+      table: 'goals',
+      column: 'priority',
+      sql: "ALTER TABLE goals ADD COLUMN priority TEXT NOT NULL DEFAULT 'normal'",
+    ),
+  ];
+
+  static const List<String> _growthSchema = [
+    '''CREATE TABLE IF NOT EXISTS goal_milestones (
+      id TEXT PRIMARY KEY NOT NULL,
+      goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      order_index INTEGER NOT NULL DEFAULT 0,
+      is_done INTEGER NOT NULL DEFAULT 0,
+      completed_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      CHECK(is_done IN (0,1))
+    )''',
+    'CREATE INDEX IF NOT EXISTS goal_milestones_goal_idx ON goal_milestones(goal_id, order_index)',
+    '''CREATE TABLE IF NOT EXISTS behaviors (
+      id TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      behavior_type TEXT NOT NULL DEFAULT 'reduce',
+      baseline_frequency REAL,
+      target_frequency REAL,
+      start_date TEXT,
+      motivation TEXT NOT NULL DEFAULT '',
+      replacement_strategy TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'active',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      CHECK(behavior_type IN ('reduce','limit','avoid')),
+      CHECK(status IN ('active','paused','archived')),
+      CHECK(baseline_frequency IS NULL OR baseline_frequency >= 0),
+      CHECK(target_frequency IS NULL OR target_frequency >= 0)
+    )''',
+    'CREATE INDEX IF NOT EXISTS behaviors_status_idx ON behaviors(status, created_at)',
+    '''CREATE TABLE IF NOT EXISTS behavior_urges (
+      id TEXT PRIMARY KEY NOT NULL,
+      behavior_id TEXT NOT NULL REFERENCES behaviors(id) ON DELETE CASCADE,
+      occurred_at TEXT NOT NULL,
+      intensity INTEGER NOT NULL,
+      trigger_text TEXT NOT NULL DEFAULT '',
+      emotion TEXT NOT NULL DEFAULT '',
+      acted INTEGER NOT NULL DEFAULT 0,
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      CHECK(intensity >= 1 AND intensity <= 5),
+      CHECK(acted IN (0,1))
+    )''',
+    'CREATE INDEX IF NOT EXISTS behavior_urges_behavior_idx ON behavior_urges(behavior_id, occurred_at DESC)',
+    '''CREATE TABLE IF NOT EXISTS behavior_occurrences (
+      id TEXT PRIMARY KEY NOT NULL,
+      behavior_id TEXT NOT NULL REFERENCES behaviors(id) ON DELETE CASCADE,
+      occurred_at TEXT NOT NULL,
+      quantity REAL,
+      duration_minutes INTEGER,
+      context_text TEXT NOT NULL DEFAULT '',
+      trigger_text TEXT NOT NULL DEFAULT '',
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      CHECK(quantity IS NULL OR quantity > 0),
+      CHECK(duration_minutes IS NULL OR duration_minutes > 0)
+    )''',
+    'CREATE INDEX IF NOT EXISTS behavior_occurrences_behavior_idx ON behavior_occurrences(behavior_id, occurred_at DESC)',
   ];
 }
